@@ -4,11 +4,11 @@ Seatly is built by one developer with Claude Code agents. A strong model plans a
 
 ## Roles
 
-| Role        | Model tier                   | Responsibility                                                  |
-| ----------- | ---------------------------- | --------------------------------------------------------------- |
-| Planner     | Strongest                    | Turns a goal into small, ordered tasks with exact requirements. |
-| Implementer | Cheaper                      | Implements one task test-first, runs checks, commits.           |
-| Reviewer    | `.claude/agents/reviewer.md` | opus                                                            | Read, Grep, Glob only; the controller provides the diff as a file |
+| Role        | Model tier | Responsibility                                                  |
+| ----------- | ---------- | --------------------------------------------------------------- |
+| Planner     | Strongest  | Turns a goal into small, ordered tasks with exact requirements. |
+| Implementer | Cheaper    | Implements one task test-first, runs checks, commits.           |
+| Reviewer    | Strongest  | Reviews the task against its requirements and the repo rules.   |
 
 Agents are defined in `.claude/agents/`. All agents read `CLAUDE.md`, and `DESIGN.md` before UI work.
 
