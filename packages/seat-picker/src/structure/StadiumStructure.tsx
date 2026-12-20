@@ -5,9 +5,9 @@ import { useMemo } from "react";
 import { DoubleSide } from "three";
 import { buildBowlShellGeometry, buildRoofGeometry } from "./geometry";
 
-// DESIGN.md night palette: --surface-2 for concrete, --surface-1 for the roof.
-const CONCRETE = "#1B2335";
-const ROOF = "#121826";
+// DESIGN.md tokens: --border for concrete, --surface-2 for the roof (lighter so they read on --bg-night).
+const CONCRETE = "#2A3550";
+const ROOF = "#1B2335";
 
 /** Concrete bowl under each tier plus the roof ring. Geometry is built once per config. */
 export function StadiumStructure({ config }: { config: VenueConfig }) {
@@ -24,7 +24,7 @@ export function StadiumStructure({ config }: { config: VenueConfig }) {
         </mesh>
       ))}
       <mesh geometry={roof}>
-        <meshStandardMaterial color={ROOF} roughness={0.7} metalness={0.2} side={DoubleSide} />
+        <meshStandardMaterial color={ROOF} roughness={0.8} metalness={0} side={DoubleSide} />
       </mesh>
     </group>
   );

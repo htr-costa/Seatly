@@ -6,13 +6,20 @@ const SAMPLES = 360;
 /** Shell treads sit this far below the seat bottoms to avoid z-fighting. */
 const SEAT_CLEARANCE = 0.06;
 const ROOF_THICKNESS = 0.5;
-const ROOF_CLEARANCE = 8;
+/** Fraction of the top tier depth (outer part) the canopy covers; keeps seats visible. */
+const ROOF_COVER = 0.4;
+const ROOF_CLEARANCE = 6;
 const ROOF_OVERHANG = 3;
 const ROOF_SLOPE_DROP = 1.5;
-const FLOODLIGHT_DISTANCE = 26;
+/** Gap between the roof outer edge and a pylon, per axis. */
+const FLOODLIGHT_MARGIN = 6;
 const FLOODLIGHT_HEIGHT_ABOVE_ROOF = 14;
 const LINE_HEIGHT = 0.05;
 const LINE_WIDTH = 0.25;
+/** FIFA football dimensions, meters. */
+const CENTER_CIRCLE_RADIUS = 9.15;
+const PENALTY_AREA = { depth: 16.5, width: 40.32 };
+const GOAL_AREA = { depth: 5.5, width: 18.32 };
 
 /** Cross-section point: meters outward from the outline, and height. */
 type Profile = Array<[offset: number, y: number]>;
@@ -100,7 +107,7 @@ function roofExtent(config: VenueConfig) {
   const lastOffset = tier.startOffset + (tier.rowCount - 1) * tier.rowDepth;
   const topY = tier.baseHeight + (tier.rowCount - 1) * tier.rowRise;
   return {
-    inner: tier.startOffset - 1,
+    inner: lastOffset - ROOF_COVER * tier.rowCount * tier.rowDepth,
     outer: lastOffset + tier.rowDepth / 2 + ROOF_OVERHANG,
     topY: topY + ROOF_CLEARANCE,
   };
@@ -123,8 +130,8 @@ export function buildRoofGeometry(config: VenueConfig): BufferGeometry {
 /** Four pylon head positions, one outside each corner of the roof. */
 export function getFloodlightPositions(config: VenueConfig): Array<[number, number, number]> {
   const { outer, topY } = roofExtent(config);
-  const x = config.pitch.length / 2 + outer * 0.5 + FLOODLIGHT_DISTANCE * 0.5;
-  const z = config.pitch.width / 2 + outer * 0.5 + FLOODLIGHT_DISTANCE * 0.5;
+  const x = config.pitch.length / 2 + outer + FLOODLIGHT_MARGIN;
+  const z = config.pitch.width / 2 + outer + FLOODLIGHT_MARGIN;
   const y = topY + ROOF_THICKNESS + FLOODLIGHT_HEIGHT_ABOVE_ROOF;
   return [
     [x, y, z],
@@ -200,7 +207,7 @@ export function buildPitchLines(config: VenueConfig): BufferGeometry {
   const circle: Array<[number, number]> = [];
   for (let i = 0; i <= 64; i++) {
     const a = (i / 64) * Math.PI * 2;
-    circle.push([9.15 * Math.cos(a), 9.15 * Math.sin(a)]);
+    circle.push([CENTER_CIRCLE_RADIUS * Math.cos(a), CENTER_CIRCLE_RADIUS * Math.sin(a)]);
   }
   ribbon(out, circle);
   for (const side of [-1, 1]) {
@@ -209,8 +216,8 @@ export function buildPitchLines(config: VenueConfig): BufferGeometry {
       const xin = side * (hx - depth);
       return rect(Math.min(x, xin), Math.max(x, xin), -halfWidth, halfWidth);
     };
-    ribbon(out, area(16.5, 20.16));
-    ribbon(out, area(5.5, 9.16));
+    ribbon(out, area(PENALTY_AREA.depth, PENALTY_AREA.width / 2));
+    ribbon(out, area(GOAL_AREA.depth, GOAL_AREA.width / 2));
   }
   const g = new BufferGeometry();
   g.setAttribute("position", new Float32BufferAttribute(out, 3));

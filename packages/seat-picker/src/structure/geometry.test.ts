@@ -65,14 +65,31 @@ describe("stadium structure geometry", () => {
     expect(box(buildRoofGeometry(config)).min.y).toBeGreaterThan(topY);
   });
 
+  it("roof is a canopy over only the outer part of the upper tier", () => {
+    const b = box(buildRoofGeometry(config));
+    const a = buildRoofGeometry(config).getAttribute("position")!;
+    let minOffsetX = Infinity;
+    for (let i = 0; i < a.count; i++) {
+      // On the east straight (z near 0) |x| - length/2 is the outline offset.
+      if (Math.abs(a.getZ(i)) < 1)
+        minOffsetX = Math.min(minOffsetX, Math.abs(a.getX(i)) - length / 2);
+    }
+    expect(b.min.y).toBeGreaterThan(0);
+    expect(minOffsetX).toBeGreaterThan(upper.startOffset);
+  });
+
   it("places four floodlights, one per quadrant, outside the pitch above the roof", () => {
     const roofTop = box(buildRoofGeometry(config)).max.y;
     const lights = getFloodlightPositions(config);
+    const upperLast = upper.startOffset + (upper.rowCount - 1) * upper.rowDepth;
+    const roofOuter = upperLast + upper.rowDepth / 2 + 3; // matches the 3 m overhang
     expect(lights).toHaveLength(4);
     const quadrants = new Set(lights.map(([x, , z]) => `${Math.sign(x)},${Math.sign(z)}`));
     expect(quadrants.size).toBe(4);
     for (const [x, y, z] of lights) {
-      expect(Math.abs(x) > length / 2 || Math.abs(z) > width / 2).toBe(true);
+      // Beyond the roof's outer edge along both axes (conservative for the corner arcs).
+      expect(Math.abs(x)).toBeGreaterThan(length / 2 + roofOuter);
+      expect(Math.abs(z)).toBeGreaterThan(width / 2 + roofOuter);
       expect(y).toBeGreaterThan(roofTop);
       expect([x, y, z].every(Number.isFinite)).toBe(true);
     }
