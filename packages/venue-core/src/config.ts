@@ -11,6 +11,10 @@ export class VenueConfigError extends Error {
   }
 }
 
+/** Limits of the typed arrays in the generated seat buffers. */
+const MAX_ZONES = 256;
+const MAX_SECTIONS = 65535;
+
 const id = z.string().min(1);
 const positive = z.number().positive();
 const nonNegative = z.number().min(0);
@@ -135,6 +139,18 @@ export function parseVenueConfig(input: unknown): VenueConfig {
     throw new VenueConfigError(result.error.issues.map((i) => `${path(i.path)}: ${i.message}`));
   }
   const config = result.data as VenueConfig;
+  // Seat buffers index zones with a Uint8Array and sections with a Uint16Array.
+  // Checked before the quadratic cross checks so absurd inputs fail fast.
+  const limits: string[] = [];
+  if (config.zones.length > MAX_ZONES) {
+    limits.push(`zones: at most ${MAX_ZONES} zones are supported, got ${config.zones.length}`);
+  }
+  if (config.sections.length > MAX_SECTIONS) {
+    limits.push(
+      `sections: at most ${MAX_SECTIONS} sections are supported, got ${config.sections.length}`,
+    );
+  }
+  if (limits.length > 0) throw new VenueConfigError(limits);
   const issues = crossChecks(config);
   if (issues.length > 0) throw new VenueConfigError(issues);
   return config;
