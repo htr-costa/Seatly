@@ -1,1 +1,48 @@
 # Seatly
+
+An embeddable 3D seat picker for ticketing. Open the stadium as a cinematic night scene, hover sections, zoom in, pick an available seat, and see the view from that seat before you pay.
+
+## The problem
+
+Ticket buyers choose seats on a flat 2D map and only discover the view after buying, often to disappointment. Seatly shows every available seat, its price and its view before the choice is made.
+
+## What the demo shows
+
+Seatly is a portfolio project with a public demo. The planned demo includes:
+
+- Two hand-made fictional venues: a football stadium and a basketball arena.
+- Section hover, zoom, seat availability (available seats in green), price and area, and a "view from seat" preview.
+- A small example shop (events, event page, seat picker, simulated checkout) that hosts the picker in a realistic context.
+
+There is no real sales backend: payments, accounts and inventory are all simulated.
+
+## Status
+
+Early development. The repository currently contains tooling, conventions, CI and documentation only. No product code exists yet.
+
+## Stack
+
+TypeScript, Next.js (App Router), React Three Fiber + drei + three.js, Zustand, pnpm workspaces, Vitest and Playwright. See [ADR 0001](docs/adr/0001-tech-stack.md). Today only the tooling is installed: pnpm, TypeScript, ESLint, Prettier, Vitest, husky and commitlint.
+
+## Planned structure
+
+These packages do not exist yet.
+
+- `packages/venue-core`: venue schema, validation, geometry generation, price zones.
+- `packages/seat-picker`: the embeddable 3D picker component.
+- `apps/demo-shop`: the example shop, mock API and simulated checkout.
+
+## Getting started
+
+Requires Node >=26 and pnpm.
+
+```sh
+pnpm install
+pnpm test
+```
+
+`pnpm install` also installs the git hooks.
+
+## Contributing
+
+See [CONTRIBUTING.md](CONTRIBUTING.md). Design decisions are recorded in [docs/adr](docs/adr), the visual language in [DESIGN.md](DESIGN.md), and the agent workflow in [docs/agent-workflow.md](docs/agent-workflow.md).
