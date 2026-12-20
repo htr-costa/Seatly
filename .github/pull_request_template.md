@@ -16,6 +16,6 @@
 
 ## Checklist
 
-- [ ] `pnpm lint`, `pnpm typecheck` and `pnpm test` pass
+- [ ] `pnpm lint`, `pnpm format:check`, `pnpm typecheck` and `pnpm test` pass
 - [ ] Docs are updated
 - [ ] The PR title follows Conventional Commits

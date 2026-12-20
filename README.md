@@ -34,7 +34,7 @@ These packages do not exist yet.
 
 ## Getting started
 
-Requires Node >=26 and pnpm.
+Requires Node >=26 and pnpm. pnpm is pinned via `packageManager` in `package.json`; install it with `npm i -g pnpm` (Node 25+ no longer ships corepack).
 
 ```sh
 pnpm install
