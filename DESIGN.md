@@ -63,9 +63,10 @@ Tokens used by `NightLighting` in `packages/seat-picker`.
 | Floodlight color     | `#FFF1DC`                                       | Four near-neutral warm spot lights at the pylons (lamp panels keep the warm glow), aimed at the pitch center |
 | Floodlight intensity | 30000 cd, decay 2, angle 0.75 rad, penumbra 0.9 | Lights pitch and stands without washing out seats                                                            |
 | Ambient              | `#7C89B0` at 0.3                                | Low cool fill so the bowl stays dark                                                                         |
-| Bloom threshold      | 1.0 (luminance), smoothing 0.2                  | Only the emissive lamp panels glow, never the seats                                                          |
+| Bloom threshold      | 1.5 (luminance), smoothing 0.2                  | Only the emissive lamp panels (emissive intensity 4) glow; spot-lit seats peak above 1 and must not bloom    |
+| Tone mapping         | ACES filmic in every preset                     | `low` uses the renderer default; `high` and `medium` add a last ToneMapping effect, so grading is identical  |
 
-Quality presets (`?quality=`): `high` bloom 1.1, DPR up to 2; `medium` bloom 0.7, DPR up to 2; `low` no postprocessing, DPR 1. Shadows are off in every preset. DPR never exceeds 2.
+Quality presets (`?quality=`): `high` bloom 1.1, DPR up to 2; `medium` bloom 0.7, DPR up to 2; `low` no postprocessing, DPR 1. Presets differ only in DPR and bloom, never in color grading. Shadows are off in every preset. DPR never exceeds 2.
 
 The initial camera looks at the pitch center from 45 degrees above the horizon so both tiers show on every side. It never goes below the horizon (max polar angle just under 90 degrees).
 

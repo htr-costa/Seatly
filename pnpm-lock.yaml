@@ -255,6 +255,9 @@ importers:
       '@seatly/venue-core':
         specifier: workspace:*
         version: link:../venue-core
+      postprocessing:
+        specifier: 6.39.6
+        version: 6.39.6(three@0.187.0)
       three:
         specifier: 0.187.0
         version: 0.187.0
