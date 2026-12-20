@@ -52,10 +52,11 @@ Then open http://localhost:3000/dev/stadium. Add `?quality=high|medium|low` to p
 A local-only Playwright smoke test checks that the canvas renders without console errors:
 
 ```sh
+pnpm --filter @seatly/demo-shop exec playwright install chromium   # once
 pnpm --filter @seatly/demo-shop test:e2e
 ```
 
-It is not run by `pnpm test` or CI (headless WebGL in CI is deferred). It needs port 3000: it reuses a dev server already running there, otherwise it starts `pnpm dev -p 3000`. It uses software WebGL.
+It is not run by `pnpm test` or CI (headless WebGL in CI is deferred). Port 3000 must be free or already serving this app. It needs port 3000: it reuses a dev server already running there, otherwise it starts `pnpm dev -p 3000`. It uses software WebGL.
 
 ## Contributing
 

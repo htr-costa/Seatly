@@ -21,7 +21,7 @@ Agents are defined in `.claude/agents/`. All agents read `CLAUDE.md`, and `DESIG
 ## Per-task cycle
 
 1. The planner writes the task: files, interfaces, exact values, acceptance checks.
-2. The implementer creates or uses the task's branch, writes a failing test, makes it pass, and runs `pnpm test`, `pnpm lint`, `pnpm format:check` and `pnpm typecheck`.
+2. The implementer creates or uses the task's branch, writes a failing test, makes it pass, and runs `pnpm test`, `pnpm lint`, `pnpm format:check`, `pnpm typecheck` and `pnpm build`.
 3. The implementer commits with a Conventional Commit message and reports what was done and any concerns.
 4. The reviewer checks the diff against the task and conventions. Findings go back to the implementer.
 5. Once approved, the branch is pushed and a PR is opened. It is squash merged into `main`.

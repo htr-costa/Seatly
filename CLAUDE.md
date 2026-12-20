@@ -5,10 +5,10 @@ Seatly is an embeddable 3D seat picker for ticketing (portfolio project). The re
 ## Commands
 
 - `pnpm install` installs dependencies and git hooks.
-- `pnpm test` runs Vitest (scripts and packages).
+- `pnpm test` runs Vitest (scripts, packages and apps).
 - `pnpm lint` runs ESLint.
 - `pnpm format:check` checks Prettier; `pnpm format` fixes.
-- `pnpm typecheck` runs `tsc --noEmit`.
+- `pnpm typecheck` runs `tsc --noEmit` over the root, `venue-core`, `seat-picker` and `demo-shop` projects.
 - `pnpm dev:shop` starts the demo shop (open `/dev/stadium`); `pnpm build` builds it.
 - `pnpm --filter @seatly/demo-shop test:e2e` runs the local-only Playwright smoke test (not in CI or `pnpm test`).
 - `pnpm check:branch` validates the current branch name.
