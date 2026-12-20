@@ -1,0 +1,73 @@
+# Design
+
+The intended visual language for Seatly v1. This is the target; read it before touching any UI. Values here are the source of truth for tokens.
+
+## Mood
+
+A stadium at night. The bowl is dark and quiet; warm floodlights pick out the pitch and the stands; seats that can be bought glow green. Premium and cinematic, never a generic template.
+
+## Color tokens
+
+| Token                      | Value     | Use                                   |
+| -------------------------- | --------- | ------------------------------------- |
+| `--bg-night`               | `#0B0F1A` | Page and canvas background            |
+| `--surface-1`              | `#121826` | Panels, cards                         |
+| `--surface-2`              | `#1B2335` | Raised surfaces, inputs               |
+| `--border`                 | `#2A3550` | Dividers and outlines                 |
+| `--text-primary`           | `#F2EEE6` | Body text (warm white)                |
+| `--text-secondary`         | `#A9B1C3` | Secondary text                        |
+| `--accent-floodlight`      | `#FFC857` | Primary accent, focus, call to action |
+| `--accent-floodlight-glow` | `#FFB347` | Light glow, highlights                |
+| `--seat-available`         | `#34D399` | Available seat                        |
+| `--seat-hover`             | `#A7F3D0` | Hovered available seat                |
+| `--seat-selected`          | `#FFC857` | Selected seat                         |
+| `--seat-unavailable`       | `#4B5568` | Sold or unavailable seat              |
+| `--danger`                 | `#F87171` | Errors, checkout conflict             |
+
+Text on `--bg-night` and `--surface-1` must reach at least 4.5:1 contrast (`--text-primary` and `--text-secondary` do). Seat colors must reach at least 3:1 against the dark stands.
+
+## Seat states
+
+State is never conveyed by color alone, so the picker works for color-blind users:
+
+- Available: green fill, full brightness.
+- Hovered: lighter green plus a visible outline ring.
+- Selected: floodlight amber fill, outline ring and a marker above the seat; the seat details panel names it.
+- Unavailable: dim gray, lower luminance, and not interactive.
+
+Green and amber differ strongly in luminance, and the details panel always states availability in text.
+
+## Typography
+
+Display: a geometric sans for headings (for example Sora); body: a neutral sans (for example Inter); numbers (prices, seat labels) use tabular figures.
+
+| Token        | Size | Line height | Weight |
+| ------------ | ---- | ----------- | ------ |
+| `--text-xs`  | 12px | 16px        | 400    |
+| `--text-sm`  | 14px | 20px        | 400    |
+| `--text-md`  | 16px | 24px        | 400    |
+| `--text-lg`  | 20px | 28px        | 600    |
+| `--text-xl`  | 28px | 36px        | 600    |
+| `--text-2xl` | 40px | 48px        | 700    |
+
+## Spacing and shape
+
+Spacing uses a 4px base: `4, 8, 12, 16, 24, 32, 48, 64` (`--space-1` to `--space-8`). Radii: 6px for controls, 12px for panels, 999px for pills. Panels are translucent dark glass over the scene, with a 1px `--border`.
+
+## Camera motion
+
+- Motion is smooth and eased; never snap. Zoom between overview, section and seat view takes 600-900ms with ease-in-out.
+- The camera always keeps the pitch or court in view in overview and section views.
+- Hover feedback is immediate (under 100ms); camera moves only on explicit action (click or tap).
+- The view-from-seat camera sits at seat eye height, looking at the center of play.
+- Camera cannot go through geometry or below the stands.
+- Respect `prefers-reduced-motion`: replace camera flights with short cross-fades.
+- Touch: tap to highlight, tap again to zoom.
+
+## Accessibility
+
+- Everything interactive is reachable by keyboard with a visible focus ring (2px `--accent-floodlight`, 2px offset).
+- Keyboard: Tab moves between controls; arrow keys move between sections and seats; Enter selects or zooms in; Escape zooms out or closes.
+- Without WebGL, show a 2D list of sections with availability and prices.
+- Seat and section changes are announced to screen readers through live regions.
+- Minimum touch target 44x44px for controls.
