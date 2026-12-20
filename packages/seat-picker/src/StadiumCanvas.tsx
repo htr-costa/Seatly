@@ -14,6 +14,7 @@ export interface StadiumCanvasProps {
 const BG_NIGHT = "#0B0F1A";
 const PITCH_GREEN = "#1F7A4D";
 
+// `availability` is intentionally unused until the seat-instancing task.
 export function StadiumCanvas({ venue, quality = "high" }: StadiumCanvasProps) {
   const { length, width } = venue.config.pitch;
   const dpr = quality === "low" ? 1 : 2;

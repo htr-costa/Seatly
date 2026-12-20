@@ -10,7 +10,7 @@ The seat picker needs a React-based 3D renderer and a Next.js host app (ADR 0001
 
 ## Decision
 
-Versions were checked on 2026-12-20 and installed at the latest stable release. None of them requires a different TypeScript version, and `pnpm install` reported no peer dependency warnings.
+The versions below were the latest stable releases compatible with TypeScript ~6.0 when this was written. None of them requires a different TypeScript version, and `pnpm install` reported no peer dependency warnings.
 
 | Package                       | Version |
 | ----------------------------- | ------- |
