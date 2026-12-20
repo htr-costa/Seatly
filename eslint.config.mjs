@@ -8,6 +8,8 @@ export default tseslint.config(
       "**/.next/**",
       "**/next-env.d.ts",
       "**/coverage/**",
+      "**/test-results/**",
+      "**/playwright-report/**",
     ],
   },
   ...tseslint.configs.recommended,
