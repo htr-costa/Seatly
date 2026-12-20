@@ -10,6 +10,7 @@ Seatly is an embeddable 3D seat picker for ticketing (portfolio project). The re
 - `pnpm format:check` checks Prettier; `pnpm format` fixes.
 - `pnpm typecheck` runs `tsc --noEmit`.
 - `pnpm dev:shop` starts the demo shop (open `/dev/stadium`); `pnpm build` builds it.
+- `pnpm --filter @seatly/demo-shop test:e2e` runs the local-only Playwright smoke test (not in CI or `pnpm test`).
 - `pnpm check:branch` validates the current branch name.
 
 Run test, lint, format:check, typecheck and build before declaring work done.

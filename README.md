@@ -18,7 +18,7 @@ There is no real sales backend: payments, accounts and inventory are all simulat
 
 ## Status
 
-Early development. Venue generation (`venue-core`) and a first 3D dev page exist; the picker and the shop are still scaffolding.
+Early development. Exists: venue generation (`venue-core`, fictional Aurora Park with about 20,000 seats) and a night-time 3D stadium scene at `/dev/stadium` (instanced seats, bowl, roof, pitch, floodlights, bloom, quality presets, orbit camera). Pending: section hover, seat selection, zoom to section, view from seat, the basketball arena, and the shop pages and checkout. The 60 fps target on integrated GPUs is not yet measured on real hardware.
 
 ## Stack
 
@@ -27,7 +27,7 @@ TypeScript, Next.js (App Router), React Three Fiber + drei + three.js, Zustand, 
 ## Structure
 
 - `packages/venue-core`: venue schema, validation, geometry generation, price zones.
-- `packages/seat-picker`: the embeddable 3D picker component (scaffold: pitch and orbit controls).
+- `packages/seat-picker`: the embeddable 3D picker component (night scene, quality presets and camera limits; no interaction yet).
 - `apps/demo-shop`: the example shop (Next.js). Mock API and checkout are planned.
 
 ## Getting started
@@ -47,7 +47,15 @@ To see the stadium dev page:
 pnpm --filter @seatly/demo-shop dev
 ```
 
-Then open http://localhost:3000/dev/stadium.
+Then open http://localhost:3000/dev/stadium. Add `?quality=high|medium|low` to pick a preset (default `high`; an unknown value falls back to `medium`). `low` turns off bloom and renders at DPR 1.
+
+A local-only Playwright smoke test checks that the canvas renders without console errors:
+
+```sh
+pnpm --filter @seatly/demo-shop test:e2e
+```
+
+It is not run by `pnpm test` or CI (headless WebGL in CI is deferred). It reuses a dev server on port 3000 if one is running and uses software WebGL.
 
 ## Contributing
 

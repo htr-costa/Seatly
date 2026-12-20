@@ -33,3 +33,10 @@ The versions below were the latest stable releases compatible with TypeScript ~6
 - Upgrading React, three or fiber must keep the fiber peer range satisfied; TypeScript stays at ~6.0.
 - Publishing the picker later will need a build step and an ADR.
 - The Next.js build is a required check; the canvas itself is verified by eye and by local browser tests, not in CI.
+
+## Addendum: postprocessing and quality presets
+
+- Bloom uses `@react-three/postprocessing` (`EffectComposer` + `Bloom`, luminance threshold 1 so only the emissive lamps glow). The `low` preset skips postprocessing entirely.
+- `getQualitySettings(preset, devicePixelRatio)` in `packages/seat-picker` is the single place for DPR (clamped to 1 to 2), bloom and shadows. Shadows are off in all presets for now.
+- `getCameraLimits(config)` derives the initial framing and orbit limits from the venue data, keeping the camera above the horizon.
+- The Playwright smoke test lives in `apps/demo-shop/e2e` and runs locally only.

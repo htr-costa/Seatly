@@ -54,6 +54,21 @@ Display: a geometric sans for headings (for example Sora); body: a neutral sans 
 
 Spacing uses a 4px base: `4, 8, 12, 16, 24, 32, 48, 64` (`--space-1` to `--space-8`). Radii: 6px for controls, 12px for panels, 999px for pills. Panels are translucent dark glass over the scene, with a 1px `--border`.
 
+## Scene lighting
+
+Tokens used by `NightLighting` in `packages/seat-picker`.
+
+| Token                | Value                                           | Use                                                            |
+| -------------------- | ----------------------------------------------- | -------------------------------------------------------------- |
+| Floodlight color     | `#FFD9A0`                                       | Four warm spot lights at the pylons, aimed at the pitch center |
+| Floodlight intensity | 30000 cd, decay 2, angle 0.75 rad, penumbra 0.9 | Lights pitch and stands without washing out seats              |
+| Ambient              | `#7C89B0` at 0.3                                | Low cool fill so the bowl stays dark                           |
+| Bloom threshold      | 1.0 (luminance), smoothing 0.2                  | Only the emissive lamp panels glow, never the seats            |
+
+Quality presets (`?quality=`): `high` bloom 1.1, DPR up to 2; `medium` bloom 0.7, DPR up to 2; `low` no postprocessing, DPR 1. Shadows are off in every preset. DPR never exceeds 2.
+
+The initial camera looks at the pitch center from 45 degrees above the horizon so both tiers show on every side. It never goes below the horizon (max polar angle just under 90 degrees).
+
 ## Camera motion
 
 - Motion is smooth and eased; never snap. Zoom between overview, section and seat view takes 600-900ms with ease-in-out.
