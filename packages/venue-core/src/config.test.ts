@@ -1,0 +1,129 @@
+import { describe, expect, it } from "vitest";
+import { parseVenueConfig, VenueConfigError } from "./config";
+
+const valid = () => ({
+  id: "test",
+  name: "Test",
+  sport: "football",
+  pitch: { length: 105, width: 68 },
+  cornerRadius: 20,
+  sectionGap: 0.5,
+  tiers: [
+    {
+      id: "lower",
+      startOffset: 5,
+      rowCount: 10,
+      rowDepth: 0.8,
+      rowRise: 0.4,
+      baseHeight: 1,
+      seatWidth: 0.5,
+    },
+  ],
+  zones: [{ id: "z", name: "Zone", basePriceCents: 5000 }],
+  sections: [
+    {
+      id: "s1",
+      name: "S1",
+      tierId: "lower",
+      kind: "regular",
+      zoneId: "z",
+      span: { from: 0, to: 0.5 },
+    },
+  ],
+});
+
+type Cfg = Omit<ReturnType<typeof valid>, "sections"> & {
+  sections: Array<
+    ReturnType<typeof valid>["sections"][number] & { rowRange?: { from: number; to: number } }
+  >;
+};
+
+function issuesOf(mutate: (c: Cfg) => void): string {
+  const config: Cfg = valid();
+  mutate(config);
+  try {
+    parseVenueConfig(config);
+  } catch (error) {
+    expect(error).toBeInstanceOf(VenueConfigError);
+    return (error as VenueConfigError).issues.join("\n");
+  }
+  throw new Error("expected parseVenueConfig to throw");
+}
+
+const section = (c: Cfg, i = 0) => c.sections[i] as Cfg["sections"][number];
+
+describe("parseVenueConfig", () => {
+  it("accepts a minimal valid config", () => {
+    expect(parseVenueConfig(valid()).id).toBe("test");
+  });
+
+  it("rejects non-positive pitch.length", () => {
+    expect(issuesOf((c) => (c.pitch.length = 0))).toContain("pitch.length");
+  });
+
+  it("rejects negative cornerRadius", () => {
+    expect(issuesOf((c) => (c.cornerRadius = -1))).toContain("cornerRadius");
+  });
+
+  it("rejects cornerRadius above half the smaller pitch side", () => {
+    expect(issuesOf((c) => (c.cornerRadius = 35))).toContain("cornerRadius");
+  });
+
+  it("rejects negative sectionGap", () => {
+    expect(issuesOf((c) => (c.sectionGap = -0.1))).toContain("sectionGap");
+  });
+
+  it("rejects duplicate section ids", () => {
+    const text = issuesOf((c) => {
+      c.sections.push({ ...section(c), span: { from: 0.6, to: 0.9 } });
+    });
+    expect(text).toContain("sections.1.id");
+    expect(text).toContain("duplicate");
+  });
+
+  it("rejects unknown tierId", () => {
+    expect(issuesOf((c) => (section(c).tierId = "nope"))).toContain("sections.0.tierId");
+  });
+
+  it("rejects unknown zoneId", () => {
+    expect(issuesOf((c) => (section(c).zoneId = "nope"))).toContain("sections.0.zoneId");
+  });
+
+  it("rejects span.from >= span.to", () => {
+    expect(issuesOf((c) => (section(c).span = { from: 0.5, to: 0.5 }))).toContain("span");
+  });
+
+  it("rejects span.to > 1 (crosses the origin)", () => {
+    const text = issuesOf((c) => (section(c).span = { from: 0.9, to: 1.1 }));
+    expect(text).toContain("span.to");
+    expect(text).toContain("origin");
+  });
+
+  it("rejects from > to (crosses the origin)", () => {
+    const text = issuesOf((c) => (section(c).span = { from: 0.9, to: 0.1 }));
+    expect(text).toContain("span");
+    expect(text).toContain("origin");
+  });
+
+  it("rejects span.from < 0", () => {
+    expect(issuesOf((c) => (section(c).span = { from: -0.1, to: 0.2 }))).toContain("span.from");
+  });
+
+  it("rejects rowRange outside 0..rowCount", () => {
+    expect(issuesOf((c) => (section(c).rowRange = { from: 0, to: 11 }))).toContain("rowRange");
+  });
+
+  it("rejects overlapping spans in the same tier", () => {
+    const text = issuesOf((c) => {
+      c.sections.push({ ...section(c), id: "s2", span: { from: 0.4, to: 0.8 } });
+    });
+    expect(text).toContain("overlap");
+    expect(text).toContain("s2");
+  });
+
+  it("allows touching spans in the same tier", () => {
+    const c: Cfg = valid();
+    c.sections.push({ ...section(c), id: "s2", span: { from: 0.5, to: 1 } });
+    expect(parseVenueConfig(c).sections).toHaveLength(2);
+  });
+});

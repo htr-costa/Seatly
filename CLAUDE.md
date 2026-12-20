@@ -31,6 +31,7 @@ Run test, lint, format:check and typecheck before declaring work done.
 ## Structure
 
 - `scripts/`: repo scripts and their tests (`check-branch-name.mjs`, `*.test.ts`).
+- `packages/venue-core`: venue config types and validation (geometry and price zones to come).
 - `docs/adr/`: architecture decision records.
 - `docs/agent-workflow.md`: how agents work on this repo.
 - `.github/`: CI workflow and pull request template.
@@ -40,6 +41,5 @@ Run test, lint, format:check and typecheck before declaring work done.
 
 Planned, not yet present:
 
-- `packages/venue-core`: venue schema, validation, geometry, price zones.
 - `packages/seat-picker`: embeddable 3D picker component.
 - `apps/demo-shop`: demo shop with mock API and checkout.
