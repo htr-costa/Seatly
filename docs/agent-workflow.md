@@ -15,7 +15,7 @@ Agents are defined in `.claude/agents/`. All agents read `CLAUDE.md`, and `DESIG
 | Agent       | File                            | Model  | Tools                                                             |
 | ----------- | ------------------------------- | ------ | ----------------------------------------------------------------- |
 | Planner     | `.claude/agents/planner.md`     | opus   | Read, Grep, Glob only                                             |
-| Implementer | `.claude/agents/implementer.md` | sonnet | read, edit, write, Bash                                           |
+| Implementer | `.claude/agents/implementer.md` | sonnet | Read, Grep, Glob, Edit, Write, Bash                               |
 | Reviewer    | `.claude/agents/reviewer.md`    | opus   | Read, Grep, Glob only; the controller provides the diff as a file |
 
 ## Per-task cycle

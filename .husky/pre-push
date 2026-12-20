@@ -1,1 +1,1 @@
-node scripts/check-branch-name.mjs
+node scripts/check-push-refs.mjs

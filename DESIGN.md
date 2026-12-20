@@ -21,10 +21,10 @@ A stadium at night. The bowl is dark and quiet; warm floodlights pick out the pi
 | `--seat-available`         | `#34D399` | Available seat                        |
 | `--seat-hover`             | `#A7F3D0` | Hovered available seat                |
 | `--seat-selected`          | `#FFC857` | Selected seat                         |
-| `--seat-unavailable`       | `#4B5568` | Sold or unavailable seat              |
+| `--seat-unavailable`       | `#6B7280` | Sold or unavailable seat              |
 | `--danger`                 | `#F87171` | Errors, checkout conflict             |
 
-Text on `--bg-night` and `--surface-1` must reach at least 4.5:1 contrast (`--text-primary` and `--text-secondary` do). Seat colors must reach at least 3:1 against the dark stands.
+Text on `--bg-night` and `--surface-1` must reach at least 4.5:1 contrast (`--text-primary` and `--text-secondary` do). Every seat color reaches at least 3:1 against `--bg-night` and `--surface-1` (`--seat-unavailable` is 3.96:1 and 3.67:1).
 
 ## Seat states
 
@@ -33,9 +33,9 @@ State is never conveyed by color alone, so the picker works for color-blind user
 - Available: green fill, full brightness.
 - Hovered: lighter green plus a visible outline ring.
 - Selected: floodlight amber fill, outline ring and a marker above the seat; the seat details panel names it.
-- Unavailable: dim gray, lower luminance, and not interactive.
+- Unavailable: dim gray, no outline ring, and not interactive.
 
-Green and amber differ strongly in luminance, and the details panel always states availability in text.
+Green and amber are close in luminance (about 1.25:1), so they are never told apart by color or luminance alone. State is carried by the outline ring, the marker and the text label in the details panel.
 
 ## Typography
 
