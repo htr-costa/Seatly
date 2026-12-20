@@ -113,6 +113,18 @@ function roofExtent(config: VenueConfig) {
   };
 }
 
+/** Half-sizes of the outermost stadium footprint (roof edge), meters from the center. */
+export function getStadiumExtent(config: VenueConfig): {
+  halfLength: number;
+  halfWidth: number;
+  radius: number;
+} {
+  const { outer } = roofExtent(config);
+  const halfLength = config.pitch.length / 2 + outer;
+  const halfWidth = config.pitch.width / 2 + outer;
+  return { halfLength, halfWidth, radius: Math.hypot(halfLength, halfWidth) };
+}
+
 /** Roof ring over the top tier; slopes slightly down toward the outside. */
 export function buildRoofGeometry(config: VenueConfig): BufferGeometry {
   const { inner, outer, topY } = roofExtent(config);
