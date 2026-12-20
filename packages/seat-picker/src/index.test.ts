@@ -5,4 +5,11 @@ describe("@seatly/seat-picker public API", () => {
   it("exports StadiumCanvas", () => {
     expect(typeof seatPicker.StadiumCanvas).toBe("function");
   });
+
+  it("exports the seat rendering API", () => {
+    expect(typeof seatPicker.SeatField).toBe("function");
+    expect(typeof seatPicker.buildSeatColors).toBe("function");
+    expect(seatPicker.defaultSeatPalette.available).toHaveLength(3);
+    expect(seatPicker.defaultSeatPalette.unavailable).toHaveLength(3);
+  });
 });
