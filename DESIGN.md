@@ -58,12 +58,12 @@ Spacing uses a 4px base: `4, 8, 12, 16, 24, 32, 48, 64` (`--space-1` to `--space
 
 Tokens used by `NightLighting` in `packages/seat-picker`.
 
-| Token                | Value                                           | Use                                                            |
-| -------------------- | ----------------------------------------------- | -------------------------------------------------------------- |
-| Floodlight color     | `#FFD9A0`                                       | Four warm spot lights at the pylons, aimed at the pitch center |
-| Floodlight intensity | 30000 cd, decay 2, angle 0.75 rad, penumbra 0.9 | Lights pitch and stands without washing out seats              |
-| Ambient              | `#7C89B0` at 0.3                                | Low cool fill so the bowl stays dark                           |
-| Bloom threshold      | 1.0 (luminance), smoothing 0.2                  | Only the emissive lamp panels glow, never the seats            |
+| Token                | Value                                           | Use                                                                                                          |
+| -------------------- | ----------------------------------------------- | ------------------------------------------------------------------------------------------------------------ |
+| Floodlight color     | `#FFF1DC`                                       | Four near-neutral warm spot lights at the pylons (lamp panels keep the warm glow), aimed at the pitch center |
+| Floodlight intensity | 30000 cd, decay 2, angle 0.75 rad, penumbra 0.9 | Lights pitch and stands without washing out seats                                                            |
+| Ambient              | `#7C89B0` at 0.3                                | Low cool fill so the bowl stays dark                                                                         |
+| Bloom threshold      | 1.0 (luminance), smoothing 0.2                  | Only the emissive lamp panels glow, never the seats                                                          |
 
 Quality presets (`?quality=`): `high` bloom 1.1, DPR up to 2; `medium` bloom 0.7, DPR up to 2; `low` no postprocessing, DPR 1. Shadows are off in every preset. DPR never exceeds 2.
 

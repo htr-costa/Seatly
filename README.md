@@ -18,7 +18,7 @@ There is no real sales backend: payments, accounts and inventory are all simulat
 
 ## Status
 
-Early development. Exists: venue generation (`venue-core`, fictional Aurora Park with about 20,000 seats) and a night-time 3D stadium scene at `/dev/stadium` (instanced seats, bowl, roof, pitch, floodlights, bloom, quality presets, orbit camera). Pending: section hover, seat selection, zoom to section, view from seat, the basketball arena, and the shop pages and checkout. The 60 fps target on integrated GPUs is not yet measured on real hardware.
+Early development. Exists: venue generation (`venue-core`, fictional Aurora Park with about 20,000 seats) and a night-time 3D stadium scene at `/dev/stadium` (instanced seats, bowl, roof, pitch, floodlights, bloom, quality presets, orbit camera). Pending: section hover, seat selection, zoom to section, view from seat, the basketball arena, and the shop pages and checkout. The 60 fps target on integrated GPUs is not yet measured on real hardware. Also pending: a non-color cue for occupied seats (states currently differ by color only).
 
 ## Stack
 
@@ -55,7 +55,7 @@ A local-only Playwright smoke test checks that the canvas renders without consol
 pnpm --filter @seatly/demo-shop test:e2e
 ```
 
-It is not run by `pnpm test` or CI (headless WebGL in CI is deferred). It reuses a dev server on port 3000 if one is running and uses software WebGL.
+It is not run by `pnpm test` or CI (headless WebGL in CI is deferred). It needs port 3000: it reuses a dev server already running there, otherwise it starts `pnpm dev -p 3000`. It uses software WebGL.
 
 ## Contributing
 

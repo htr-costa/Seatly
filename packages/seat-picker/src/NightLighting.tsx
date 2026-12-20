@@ -8,7 +8,7 @@ import { getFloodlightPositions } from "./structure/geometry";
 
 // DESIGN.md tokens: --bg-night, --accent-floodlight-glow, a cool ambient tint.
 export const BG_NIGHT = "#0B0F1A";
-const FLOODLIGHT_COLOR = "#FFD9A0";
+const FLOODLIGHT_COLOR = "#FFF1DC";
 const AMBIENT_COLOR = "#7C89B0";
 const AMBIENT_INTENSITY = 0.3;
 const SPOT_INTENSITY = 30000;
