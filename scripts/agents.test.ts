@@ -6,7 +6,7 @@ import { describe, expect, it } from "vitest";
 const root = resolve(dirname(fileURLToPath(import.meta.url)), "..");
 
 const parseFrontmatter = (text: string): Record<string, string> => {
-  const match = /^---\n([\s\S]*?)\n---\n/.exec(text);
+  const match = /^---\n([\s\S]*?)\n---\n/.exec(text.replace(/\r\n/g, "\n"));
   if (!match?.[1]) throw new Error("missing frontmatter");
   const data: Record<string, string> = {};
   for (const line of match[1].split("\n")) {
@@ -18,6 +18,8 @@ const parseFrontmatter = (text: string): Record<string, string> => {
 
 const load = (name: string): Record<string, string> =>
   parseFrontmatter(readFileSync(resolve(root, ".claude/agents", `${name}.md`), "utf8"));
+
+const crlf = "---\r\nname: x\r\ntools: Read, Grep\r\n---\r\nbody\r\n";
 
 const models = { planner: "opus", implementer: "sonnet", reviewer: "opus" };
 
@@ -34,5 +36,16 @@ describe("Claude Code agents", () => {
     expect(tools.length).toBeGreaterThan(0);
     expect(tools).not.toContain("Edit");
     expect(tools).not.toContain("Write");
+  });
+
+  it("parses CRLF frontmatter", () => {
+    expect(parseFrontmatter(crlf)).toEqual({ name: "x", tools: "Read, Grep" });
+  });
+
+  it.each(["planner", "reviewer"])("%s tools are exactly Read, Grep, Glob", (name) => {
+    const tools = (load(name)["tools"] ?? "").split(",").map((t) => t.trim());
+    expect(tools).toEqual(["Read", "Grep", "Glob"]);
+    expect(tools).not.toContain("NotebookEdit");
+    expect(tools).not.toContain("Bash");
   });
 });
