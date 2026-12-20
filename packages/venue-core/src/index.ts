@@ -5,3 +5,4 @@ export { createOutline } from "./outline";
 export type { GeneratedRow, GeneratedSection, SeatBuffers, Venue } from "./generated-types";
 export { generateVenue, VenueGenerationError } from "./generate";
 export { auroraPark } from "./venues/aurora-park";
+export { AvailabilityError, createAvailabilitySnapshot } from "./availability";
