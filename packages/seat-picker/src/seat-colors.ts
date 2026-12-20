@@ -39,3 +39,18 @@ export function buildSeatColors(
   }
   return colors;
 }
+
+/**
+ * Converts an sRGB buffer (0..1) to linear values with the standard sRGB
+ * transfer function. Three.js treats instance colors as linear working-space
+ * values and encodes to sRGB on output, so sRGB palette colors must be
+ * linearized before they are written to `instanceColor`.
+ */
+export function srgbBufferToLinear(colors: Float32Array): Float32Array {
+  const out = new Float32Array(colors.length);
+  for (let i = 0; i < colors.length; i++) {
+    const c = colors[i]!;
+    out[i] = c <= 0.04045 ? c / 12.92 : Math.pow((c + 0.055) / 1.055, 2.4);
+  }
+  return out;
+}

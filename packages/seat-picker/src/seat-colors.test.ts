@@ -1,5 +1,10 @@
 import { describe, expect, it } from "vitest";
-import { buildSeatColors, defaultSeatPalette, type SeatPalette } from "./seat-colors";
+import {
+  buildSeatColors,
+  defaultSeatPalette,
+  srgbBufferToLinear,
+  type SeatPalette,
+} from "./seat-colors";
 
 const palette: SeatPalette = { available: [0.1, 0.2, 0.3], unavailable: [0.7, 0.8, 0.9] };
 
@@ -44,5 +49,22 @@ describe("defaultSeatPalette", () => {
       expect(c).toBeGreaterThanOrEqual(0);
       expect(c).toBeLessThanOrEqual(1);
     }
+  });
+});
+
+describe("srgbBufferToLinear", () => {
+  it("converts known sRGB values to linear", () => {
+    const out = srgbBufferToLinear(new Float32Array([0, 0.5, 1, 0.02]));
+    expect(out[0]).toBe(0);
+    expect(out[1]).toBeCloseTo(0.214, 3);
+    expect(out[2]).toBeCloseTo(1, 6);
+    expect(out[3]).toBeCloseTo(0.02 / 12.92, 6);
+  });
+
+  it("returns a new buffer and leaves the input untouched", () => {
+    const input = new Float32Array([0.5]);
+    const out = srgbBufferToLinear(input);
+    expect(out).not.toBe(input);
+    expect(input[0]).toBe(0.5);
   });
 });

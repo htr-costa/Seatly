@@ -1,9 +1,9 @@
 "use client";
 
 import type { Venue } from "@seatly/venue-core";
-import { useEffect, useLayoutEffect, useMemo, useRef } from "react";
+import { useLayoutEffect, useMemo, useRef } from "react";
 import { InstancedBufferAttribute, Matrix4, type InstancedMesh } from "three";
-import { buildSeatColors } from "./seat-colors";
+import { buildSeatColors, srgbBufferToLinear } from "./seat-colors";
 
 export interface SeatFieldProps {
   venue: Venue;
@@ -13,7 +13,11 @@ export interface SeatFieldProps {
 /** Low box: 0.45 m wide, 0.4 m tall, 0.45 m deep. */
 const SEAT_SIZE: [number, number, number] = [0.45, 0.4, 0.45];
 
-/** All seats in a single InstancedMesh; matrices are built once per venue. */
+/**
+ * All seats in a single InstancedMesh; matrices are built once per venue.
+ * `availability` must be replaced with a new array (not mutated in place) to
+ * trigger a color update.
+ */
 export function SeatField({ venue, availability }: SeatFieldProps) {
   const meshRef = useRef<InstancedMesh>(null);
 
@@ -33,8 +37,9 @@ export function SeatField({ venue, availability }: SeatFieldProps) {
     return out;
   }, [venue]);
 
+  // The palette is sRGB; instanceColor expects linear working-space values.
   const colors = useMemo(
-    () => buildSeatColors(availability, venue.seatCount),
+    () => srgbBufferToLinear(buildSeatColors(availability, venue.seatCount)),
     [availability, venue.seatCount],
   );
 
@@ -54,14 +59,6 @@ export function SeatField({ venue, availability }: SeatFieldProps) {
     (mesh.instanceColor.array as Float32Array).set(colors);
     mesh.instanceColor.needsUpdate = true;
   }, [colors, venue.seatCount]);
-
-  useEffect(() => {
-    const mesh = meshRef.current;
-    return () => {
-      mesh?.geometry.dispose();
-      (mesh?.material as { dispose(): void } | undefined)?.dispose();
-    };
-  }, []);
 
   return (
     // Culling is off: the default bounding sphere is the single box at the origin,
