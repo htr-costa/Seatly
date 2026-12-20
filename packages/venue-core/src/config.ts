@@ -73,7 +73,7 @@ const configSchema = z
     name: z.string(),
     sport: z.enum(["football", "basketball"]),
     pitch: z.object({ length: positive, width: positive }),
-    cornerRadius: nonNegative,
+    cornerRadius: z.number().gt(0, "cornerRadius must be greater than 0"),
     sectionGap: nonNegative,
     tiers: z.array(tierSchema).min(1),
     zones: z.array(zoneSchema).min(1),

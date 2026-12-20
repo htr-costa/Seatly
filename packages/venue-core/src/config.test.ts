@@ -65,6 +65,10 @@ describe("parseVenueConfig", () => {
     expect(issuesOf((c) => (c.cornerRadius = -1))).toContain("cornerRadius");
   });
 
+  it("rejects zero cornerRadius", () => {
+    expect(issuesOf((c) => (c.cornerRadius = 0))).toMatch(/cornerRadius.*greater than 0/);
+  });
+
   it("rejects cornerRadius above half the smaller pitch side", () => {
     expect(issuesOf((c) => (c.cornerRadius = 35))).toContain("cornerRadius");
   });

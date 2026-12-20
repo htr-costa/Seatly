@@ -39,6 +39,14 @@ export function createOutline(params: {
   cornerRadius: number;
 }): Outline {
   const { length, width, cornerRadius: r } = params;
+  if (!(r > 0)) {
+    throw new RangeError(`cornerRadius must be greater than 0 (got ${r})`);
+  }
+  if (!(length > 0) || !(width > 0) || 2 * r > Math.min(length, width)) {
+    throw new RangeError(
+      `cornerRadius ${r} exceeds half the smaller side of a ${length} x ${width} outline`,
+    );
+  }
   const hx = length / 2;
   const hz = width / 2;
   const sx = length - 2 * r; // straight length along x
