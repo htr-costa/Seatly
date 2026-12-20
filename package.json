@@ -11,6 +11,8 @@
     "format": "prettier --write .",
     "format:check": "prettier --check .",
     "typecheck": "tsc --noEmit",
+    "build": "pnpm --filter @seatly/demo-shop build",
+    "dev:shop": "pnpm --filter @seatly/demo-shop dev",
     "test": "vitest run",
     "prepare": "husky",
     "check:branch": "node scripts/check-branch-name.mjs"

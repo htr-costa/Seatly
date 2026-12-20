@@ -1,4 +1,6 @@
 {
   "extends": "./tsconfig.base.json",
-  "include": ["scripts", "packages", "apps", "vitest.config.ts"]
+  "compilerOptions": { "jsx": "react-jsx", "lib": ["ES2022", "DOM", "DOM.Iterable"] },
+  "include": ["scripts", "packages", "apps", "vitest.config.ts"],
+  "exclude": ["**/node_modules", "**/.next"]
 }
