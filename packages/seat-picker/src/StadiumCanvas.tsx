@@ -5,13 +5,10 @@ import { Canvas } from "@react-three/fiber";
 import type { Venue } from "@seatly/venue-core";
 import { useMemo } from "react";
 import { getCameraLimits } from "./camera";
-import { NightLighting } from "./NightLighting";
 import { getQualitySettings, type QualityPreset } from "./quality";
 import { SeatField } from "./SeatField";
-import { Floodlights } from "./structure/Floodlights";
 import { getStadiumExtent } from "./structure/geometry";
-import { Pitch } from "./structure/Pitch";
-import { StadiumStructure } from "./structure/StadiumStructure";
+import { StadiumScene } from "./StadiumScene";
 
 export interface StadiumCanvasProps {
   venue: Venue;
@@ -33,10 +30,7 @@ export function StadiumCanvas({ venue, availability, quality = "high" }: Stadium
       shadows={settings.shadows}
       camera={{ position: limits.initialPosition, fov: 45, near: 1, far }}
     >
-      <NightLighting config={config} quality={settings} />
-      <Pitch config={config} />
-      <StadiumStructure config={config} />
-      <Floodlights config={config} />
+      <StadiumScene config={config} quality={settings} />
       <SeatField venue={venue} availability={availability} />
       <OrbitControls
         makeDefault

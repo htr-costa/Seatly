@@ -6,7 +6,7 @@ import { useSearchParams } from "next/navigation";
 import { Suspense, useMemo } from "react";
 import { parseQuality } from "./quality-param";
 
-const StadiumCanvas = dynamic(() => import("@seatly/seat-picker").then((m) => m.StadiumCanvas), {
+const SeatPicker = dynamic(() => import("@seatly/seat-picker").then((m) => m.SeatPicker), {
   ssr: false,
 });
 
@@ -17,7 +17,7 @@ function StadiumScene() {
 
   return (
     <main style={{ position: "relative", height: "100vh" }}>
-      <StadiumCanvas venue={venue} availability={availability} quality={quality} />
+      <SeatPicker venue={venue} availability={availability} quality={quality} />
       <p style={{ position: "absolute", top: 16, left: 16, margin: 0, color: "#A9B1C3" }}>
         {venue.config.name}: {venue.seatCount} seats, quality {quality}
       </p>
