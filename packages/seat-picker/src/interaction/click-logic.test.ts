@@ -1,5 +1,5 @@
 import { describe, expect, it } from "vitest";
-import { resolveClick } from "./click-logic";
+import { resolveClick, resolveTouchTap } from "./click-logic";
 
 describe("resolveClick", () => {
   it("toggles on a single click", () => {
@@ -14,5 +14,17 @@ describe("resolveClick", () => {
   });
   it("treats a missing detail as a single click", () => {
     expect(resolveClick(0)).toBe("toggle");
+  });
+});
+
+describe("resolveTouchTap", () => {
+  it("selects an available seat that is not selected", () => {
+    expect(resolveTouchTap({ available: true, selected: false })).toBe("select");
+  });
+  it("removes a selected seat and hides the card", () => {
+    expect(resolveTouchTap({ available: true, selected: true })).toBe("remove");
+  });
+  it("only shows the card of an unavailable seat", () => {
+    expect(resolveTouchTap({ available: false, selected: false })).toBe("inspect");
   });
 });

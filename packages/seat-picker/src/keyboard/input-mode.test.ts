@@ -24,6 +24,20 @@ describe("input mode", () => {
   });
 });
 
+describe("touch input mode", () => {
+  it("a touch press switches to touch and the next mouse input back to pointer", () => {
+    expect(nextInputMode("pointer", "touchdown")).toBe("touch");
+    expect(nextInputMode("keyboard", "touchdown")).toBe("touch");
+    expect(nextInputMode("touch", "pointermove")).toBe("pointer");
+    expect(nextInputMode("touch", "pointerdown")).toBe("pointer");
+    expect(nextInputMode("touch", "key")).toBe("keyboard");
+  });
+  it("touch pins hover: picks are ignored and leaving does not clear", () => {
+    expect(shouldApplyPick("touch")).toBe(false);
+    expect(shouldClearOnLeave("touch")).toBe(false);
+  });
+});
+
 describe("isRealPointerMove", () => {
   it("ignores synthetic moves at the same spot and accepts real ones", () => {
     expect(isRealPointerMove(null, { x: 10, y: 10 })).toBe(true);

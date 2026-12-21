@@ -4,3 +4,11 @@ export type ClickAction = "toggle" | "ensure-and-view";
 export function resolveClick(detail: number): ClickAction {
   return detail >= 2 ? "ensure-and-view" : "toggle";
 }
+
+export type TouchTapAction = "select" | "remove" | "inspect";
+
+/** A tap on a seat while zoomed: toggle an available seat, or only inspect an unavailable one. */
+export function resolveTouchTap(seat: { available: boolean; selected: boolean }): TouchTapAction {
+  if (!seat.available) return "inspect";
+  return seat.selected ? "remove" : "select";
+}
