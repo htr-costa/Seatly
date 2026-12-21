@@ -31,6 +31,17 @@ describe("auroraPark", () => {
     expect(venue.sections.filter((s) => s.kind === "accessible")).toHaveLength(4);
   });
 
+  it("accessible sections use the lower-ring prefix", () => {
+    const accessible = venue.sections.filter((s) => s.kind === "accessible");
+    expect(accessible).toHaveLength(4);
+    for (const s of accessible) {
+      expect(s.id).toMatch(/^L-A-[NS][12]$/);
+      for (let i = s.seatStart; i < s.seatStart + s.seatCount; i++) {
+        expect(venue.seatIds[i]).toMatch(/^L-A-[NS][12]-R\d+-S\d+$/);
+      }
+    }
+  });
+
   it("keeps section sizes in range", () => {
     for (const s of venue.sections) {
       if (s.kind === "regular") {
