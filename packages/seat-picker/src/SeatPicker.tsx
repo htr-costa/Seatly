@@ -2,10 +2,11 @@
 
 import { Canvas } from "@react-three/fiber";
 import { getSeatInfo, getSectionSummary, type Venue } from "@seatly/venue-core";
-import { useCallback, useEffect, useMemo, useRef } from "react";
+import { useCallback, useEffect, useMemo, useRef, useState } from "react";
 import { getCameraLimits } from "./camera";
 import { CameraRig } from "./CameraRig";
 import { InteractionLayer } from "./InteractionLayer";
+import { KeyboardLayer } from "./keyboard/KeyboardLayer";
 import { formatSeatTooltip, formatSectionTooltip } from "./hud/format";
 import { BackButton } from "./hud/BackButton";
 import { FOCUS_CSS } from "./hud/styles";
@@ -94,6 +95,7 @@ export function SeatPicker({
     store.setAvailability(availability);
   }, [store, availability]);
 
+  const [input, setInput] = useState<"keyboard" | "pointer">("pointer");
   const view = useInteraction(store, (s) => s.view);
   const hoveredSection = useInteraction(store, (s) => s.hoveredSection);
   const hoveredSeat = useInteraction(store, (s) => s.hoveredSeat);
@@ -130,11 +132,10 @@ export function SeatPicker({
       data-section={view.kind === "section" ? venue.sections[view.sectionIndex]?.id : undefined}
       data-hover-section={hoveredSection === null ? undefined : venue.sections[hoveredSection]?.id}
       style={{ position: "relative", width: "100%", height: "100%", outline: "none" }}
+      role="application"
+      aria-label="Seat picker. Arrow keys move, Enter selects or zooms, V views a seat, Escape goes back."
       tabIndex={0}
       onPointerDown={(e) => e.currentTarget.focus({ preventScroll: true })}
-      onKeyDown={(e) => {
-        if (e.key === "Escape") store.back();
-      }}
       onPointerLeave={() => {
         store.hoverSection(null);
         store.hoverSeat(null);
@@ -185,7 +186,14 @@ export function SeatPicker({
         count={summary.count}
         onContinue={() => onContinueRef.current?.(pickedSeats)}
       />
-      <Tooltip text={tooltip} />
+      <KeyboardLayer
+        venue={venue}
+        store={store}
+        getAvailability={() => availabilityRef.current}
+        onSeatAction={onSeatClick}
+        onInputChange={setInput}
+      />
+      <Tooltip text={tooltip} anchored={input === "keyboard"} />
     </div>
   );
 }

@@ -4,6 +4,8 @@ import { useEffect, useState, type CSSProperties } from "react";
 
 export interface TooltipProps {
   text: string | null;
+  /** Keyboard focus: show at a fixed spot (top center) instead of following the pointer. */
+  anchored?: boolean;
 }
 
 const OFFSET = 16;
@@ -12,7 +14,7 @@ const MAX_WIDTH = 280;
 const HEIGHT = 40;
 
 /** Plain DOM tooltip following the pointer; DESIGN.md translucent dark glass. */
-export function Tooltip({ text }: TooltipProps) {
+export function Tooltip({ text, anchored = false }: TooltipProps) {
   // Pointer state lives here so moving the pointer never re-renders the 3D scene.
   const [{ x, y }, setPointer] = useState({ x: 0, y: 0 });
   useEffect(() => {
@@ -25,8 +27,10 @@ export function Tooltip({ text }: TooltipProps) {
   const maxTop = Math.max(0, window.innerHeight - HEIGHT - OFFSET);
   const style: CSSProperties = {
     position: "fixed",
-    left: Math.min(x + OFFSET, maxLeft),
-    top: Math.min(y + OFFSET, maxTop),
+    left: anchored
+      ? Math.max(0, (window.innerWidth - MAX_WIDTH) / 2)
+      : Math.min(x + OFFSET, maxLeft),
+    top: anchored ? 72 : Math.min(y + OFFSET, maxTop),
     maxWidth: MAX_WIDTH,
     padding: "8px 12px",
     borderRadius: 12,

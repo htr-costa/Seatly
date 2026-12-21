@@ -247,3 +247,36 @@ test("back button returns to the overview and keeps the selection", async ({ pag
   await expect(page.getByText(/^1 seat · /)).toBeVisible();
   await expect(page.getByTestId("selection-count")).toHaveText("1");
 });
+
+test("keyboard can zoom, select and go back", async ({ page }) => {
+  test.setTimeout(180_000);
+  await openLow(page);
+  const root = page.getByRole("application");
+  const live = page.locator("[aria-live='polite']");
+  await page.keyboard.press("Tab");
+  await expect(root).toBeFocused();
+
+  await page.keyboard.press("ArrowRight");
+  await expect(root).toHaveAttribute("data-hover-section", /.+/);
+  await expect(live).toContainText("free");
+  await expect(page.getByRole("tooltip")).toContainText("free");
+  const firstText = await live.textContent();
+  await page.keyboard.press("ArrowRight");
+  await expect(live).not.toHaveText(firstText ?? "");
+
+  await page.keyboard.press("Enter");
+  await expect(page.locator("[data-view='section']")).toBeVisible(SLOW);
+  await page.waitForTimeout(3500);
+  await expect(live).toContainText(/^Row \d+, seat \d+/);
+  const seatText = await live.textContent();
+  await page.keyboard.press("ArrowRight");
+  await expect(live).not.toHaveText(seatText ?? "");
+
+  await page.keyboard.press("Space");
+  await expect(page.getByTestId("selection-count")).toHaveText("1", SLOW);
+  await expect(live).toContainText("selected");
+
+  await page.keyboard.press("Escape");
+  await expect(page.locator("[data-view='overview']")).toBeVisible(SLOW);
+  await expect(page.getByTestId("selection-count")).toHaveText("1");
+});
