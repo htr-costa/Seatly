@@ -24,3 +24,6 @@ export type { NightLightingProps } from "./NightLighting";
 export type { InteractionState, InteractionStore, View } from "./interaction/store";
 export { createInteractionStore, MAX_SELECTED_SEATS } from "./interaction/store";
 export { useInteraction } from "./interaction/use-interaction";
+export type { PickMode, PickResult, PickingLayerProps } from "./picking/PickingLayer";
+export { PickingLayer } from "./picking/PickingLayer";
+export { decodeId, encodeId, fillIdColors, MAX_PICK_ID } from "./picking/id-codec";
