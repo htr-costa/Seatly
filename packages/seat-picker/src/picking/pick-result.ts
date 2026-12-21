@@ -5,3 +5,12 @@ export function resolvePickResult(builtKind: "section" | "seat" | null, id: numb
   if (builtKind === null || id === 0) return null;
   return { kind: builtKind, index: id - 1 };
 }
+
+/**
+ * Seat mode, seat pass missed: the section mesh's id at the same pixel. Only a
+ * section other than the current one is reported (to switch to it).
+ */
+export function resolveSeatModeMiss(currentSection: number, sectionId: number): PickResult {
+  const result = resolvePickResult("section", sectionId);
+  return result && result.index !== currentSection ? result : null;
+}

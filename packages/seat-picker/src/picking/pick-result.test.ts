@@ -1,5 +1,5 @@
 import { describe, expect, it } from "vitest";
-import { resolvePickResult } from "./pick-result";
+import { resolvePickResult, resolveSeatModeMiss } from "./pick-result";
 
 describe("resolvePickResult", () => {
   it("returns null for id 0", () => {
@@ -11,5 +11,15 @@ describe("resolvePickResult", () => {
   });
   it("returns null when nothing has been built", () => {
     expect(resolvePickResult(null, 3)).toBeNull();
+  });
+});
+
+describe("resolveSeatModeMiss", () => {
+  it("reports another section", () => {
+    expect(resolveSeatModeMiss(3, 6)).toEqual({ kind: "section", index: 5 });
+  });
+  it("reports null for the current section or the background", () => {
+    expect(resolveSeatModeMiss(3, 4)).toBeNull();
+    expect(resolveSeatModeMiss(3, 0)).toBeNull();
   });
 });

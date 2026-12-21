@@ -115,6 +115,8 @@ export function SeatPicker({
   return (
     <div
       data-view={view.kind}
+      data-section={view.kind === "section" ? venue.sections[view.sectionIndex]?.id : undefined}
+      data-hover-section={hoveredSection === null ? undefined : venue.sections[hoveredSection]?.id}
       style={{ position: "relative", width: "100%", height: "100%", outline: "none" }}
       tabIndex={0}
       onPointerDown={(e) => e.currentTarget.focus({ preventScroll: true })}
@@ -139,13 +141,19 @@ export function SeatPicker({
           mode={pickMode}
           onPick={(r) => {
             const zoomed = store.getState().view.kind === "section";
-            // Ignore a result of the other mode that was in flight during a view switch.
-            if (r !== null && (r.kind === "seat") !== zoomed) return;
+            // A seat result in the overview is a stale in-flight result; sections are
+            // valid in both views (zoomed: another section to switch to).
+            if (r !== null && r.kind === "seat" && !zoomed) return;
             if (r === null) {
               store.hoverSection(null);
               store.hoverSeat(null);
-            } else if (r.kind === "section") store.hoverSection(r.index);
-            else store.hoverSeat(r.index);
+            } else if (r.kind === "section") {
+              store.hoverSection(r.index);
+              store.hoverSeat(null);
+            } else {
+              store.hoverSeat(r.index);
+              store.hoverSection(null);
+            }
           }}
         />
         <InteractionLayer store={store} onSeatClick={onSeatClick} />

@@ -14,9 +14,14 @@ describe("resolveCanvasClick", () => {
   it("acts on the seat under the pointer when zoomed", () => {
     expect(resolveCanvasClick(zoomed, null, 42)).toEqual({ type: "seat", seatIndex: 42 });
   });
-  it("ignores a stale section hover when zoomed", () => {
-    expect(resolveCanvasClick(zoomed, 5, null)).toEqual({ type: "back" });
+  it("switches to another section when zoomed", () => {
+    expect(resolveCanvasClick(zoomed, 4, null)).toEqual({ type: "enter", sectionIndex: 4 });
+  });
+  it("a seat hit wins over a section when zoomed", () => {
     expect(resolveCanvasClick(zoomed, 5, 42)).toEqual({ type: "seat", seatIndex: 42 });
+  });
+  it("goes back on the current section's non-seat area when zoomed", () => {
+    expect(resolveCanvasClick(zoomed, 3, null)).toEqual({ type: "back" });
   });
   it("goes back on empty background when zoomed", () => {
     expect(resolveCanvasClick(zoomed, null, null)).toEqual({ type: "back" });
