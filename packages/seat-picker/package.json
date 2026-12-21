@@ -1,0 +1,26 @@
+{
+  "name": "@seatly/seat-picker",
+  "version": "0.0.0",
+  "private": true,
+  "type": "module",
+  "exports": {
+    ".": "./src/index.ts"
+  },
+  "dependencies": {
+    "@seatly/venue-core": "workspace:*",
+    "@react-three/drei": "10.7.9",
+    "@react-three/fiber": "9.8.2",
+    "@react-three/postprocessing": "3.2.2",
+    "three": "0.187.0"
+  },
+  "peerDependencies": {
+    "react": ">=19 <19.4",
+    "react-dom": ">=19 <19.4"
+  },
+  "devDependencies": {
+    "@types/react": "^19.3.4",
+    "@types/three": "0.187.0",
+    "react": "19.3.1",
+    "react-dom": "19.3.1"
+  }
+}

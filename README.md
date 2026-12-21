@@ -18,19 +18,17 @@ There is no real sales backend: payments, accounts and inventory are all simulat
 
 ## Status
 
-Early development. The repository currently contains tooling, conventions, CI and documentation only. No product code exists yet.
+Early development. Venue generation (`venue-core`) and a first 3D dev page exist; the picker and the shop are still scaffolding.
 
 ## Stack
 
-TypeScript, Next.js (App Router), React Three Fiber + drei + three.js, Zustand, pnpm workspaces, Vitest and Playwright. See [ADR 0001](docs/adr/0001-tech-stack.md). Today only the tooling is installed: pnpm, TypeScript, ESLint, Prettier, Vitest, husky and commitlint.
+TypeScript, Next.js (App Router), React Three Fiber + drei + three.js, Zustand, pnpm workspaces, Vitest and Playwright. See [ADR 0001](docs/adr/0001-tech-stack.md). Rendering versions are recorded in [ADR 0004](docs/adr/0004-rendering-stack.md).
 
-## Planned structure
-
-These packages do not exist yet.
+## Structure
 
 - `packages/venue-core`: venue schema, validation, geometry generation, price zones.
-- `packages/seat-picker`: the embeddable 3D picker component.
-- `apps/demo-shop`: the example shop, mock API and simulated checkout.
+- `packages/seat-picker`: the embeddable 3D picker component (scaffold: pitch and orbit controls).
+- `apps/demo-shop`: the example shop (Next.js). Mock API and checkout are planned.
 
 ## Getting started
 
@@ -42,6 +40,14 @@ pnpm test
 ```
 
 `pnpm install` also installs the git hooks.
+
+To see the stadium dev page:
+
+```sh
+pnpm --filter @seatly/demo-shop dev
+```
+
+Then open http://localhost:3000/dev/stadium.
 
 ## Contributing
 

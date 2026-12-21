@@ -1,17 +1,18 @@
 # CLAUDE.md
 
-Seatly is an embeddable 3D seat picker for ticketing (portfolio project). The repo is in early development: tooling, conventions and docs exist; product packages do not yet.
+Seatly is an embeddable 3D seat picker for ticketing (portfolio project). The repo is in early development: tooling, conventions, docs and the first product packages exist.
 
 ## Commands
 
 - `pnpm install` installs dependencies and git hooks.
-- `pnpm test` runs Vitest (`scripts/**/*.test.ts`).
+- `pnpm test` runs Vitest (scripts and packages).
 - `pnpm lint` runs ESLint.
 - `pnpm format:check` checks Prettier; `pnpm format` fixes.
 - `pnpm typecheck` runs `tsc --noEmit`.
+- `pnpm dev:shop` starts the demo shop (open `/dev/stadium`); `pnpm build` builds it.
 - `pnpm check:branch` validates the current branch name.
 
-Run test, lint, format:check and typecheck before declaring work done.
+Run test, lint, format:check, typecheck and build before declaring work done.
 
 ## Conventions
 
@@ -31,15 +32,14 @@ Run test, lint, format:check and typecheck before declaring work done.
 ## Structure
 
 - `scripts/`: repo scripts and their tests (`check-branch-name.mjs`, `*.test.ts`).
-- `packages/venue-core`: venue config types and validation (geometry and price zones to come).
 - `docs/adr/`: architecture decision records.
 - `docs/agent-workflow.md`: how agents work on this repo.
 - `.github/`: CI workflow and pull request template.
 - `.husky/`: git hooks (commit message and branch name checks).
 - `DESIGN.md`: visual language and design tokens.
 - `CONTRIBUTING.md`: human contributor guide.
+- `packages/venue-core`: venue schema, validation, geometry, price zones.
+- `packages/seat-picker`: embeddable 3D picker component (React Three Fiber).
+- `apps/demo-shop`: Next.js demo shop; `/dev/stadium` is the stadium dev page.
 
-Planned, not yet present:
-
-- `packages/seat-picker`: embeddable 3D picker component.
-- `apps/demo-shop`: demo shop with mock API and checkout.
+Planned, not yet present: mock API and checkout in `apps/demo-shop`.

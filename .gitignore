@@ -7,3 +7,5 @@ coverage
 *.log
 .superpowers/
 .claude/settings.local.json
+next-env.d.ts
+*.tsbuildinfo
