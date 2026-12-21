@@ -193,3 +193,57 @@ test("clicking another section while zoomed switches; the background goes back",
   await page.mouse.up();
   await expect(page.locator("[data-view='overview']")).toBeVisible(SLOW);
 });
+
+/** Selects up to `n` distinct available seats by sweeping the zoomed section with single clicks. */
+async function selectSeats(page: Page, n: number): Promise<void> {
+  const box = (await page.locator("canvas").boundingBox())!;
+  const tooltip = page.getByRole("tooltip");
+  const count = page.getByTestId("selection-count");
+  const seen = new Set<string>();
+  for (let fy = 0.3; fy <= 0.85; fy += 0.04) {
+    for (let fx = 0.25; fx <= 0.75; fx += 0.03) {
+      if (Number(await count.textContent()) >= n) return;
+      if (n > 8 && (await page.getByRole("status").textContent())) return;
+      await page.mouse.move(box.x + box.width * fx, box.y + box.height * fy);
+      await page.waitForTimeout(100);
+      if (!(await tooltip.isVisible())) continue;
+      const text = (await tooltip.textContent()) ?? "";
+      if (text.includes("Unavailable") || seen.has(text)) continue;
+      seen.add(text);
+      await page.mouse.down();
+      await page.mouse.up();
+      await page.waitForTimeout(450);
+    }
+  }
+}
+
+test("summary shows count and total", async ({ page }) => {
+  await enterSectionAndFindSeat(page, "available");
+  await expect(page.getByRole("button", { name: "Continue" })).toBeDisabled();
+  await expect(page.getByText("No seats selected")).toBeVisible();
+  await selectSeats(page, 2);
+  await expect(page.getByTestId("selection-count")).toHaveText("2", SLOW);
+  await expect(page.getByText(/^2 seats · \$[\d,]+\.\d{2}$/)).toBeVisible();
+  await page.getByRole("button", { name: "Continue" }).click();
+  await expect(page.getByTestId("continued-seats")).not.toHaveText("none");
+});
+
+test("ninth seat shows the limit notice", async ({ page }) => {
+  test.setTimeout(300_000);
+  await enterSectionAndFindSeat(page, "available");
+  await selectSeats(page, 9);
+  await expect(page.getByTestId("selection-count")).toHaveText("8", SLOW);
+  await expect(page.getByRole("status")).toContainText("You can select up to 8 seats.", SLOW);
+  await expect(page.getByRole("status")).toHaveText("", { timeout: 15_000 });
+});
+
+test("back button returns to the overview and keeps the selection", async ({ page }) => {
+  await enterSectionAndFindSeat(page, "available");
+  await selectSeats(page, 1);
+  await expect(page.getByTestId("selection-count")).toHaveText("1", SLOW);
+  await page.getByRole("button", { name: "All sections" }).click();
+  await expect(page.locator("[data-view=overview]")).toBeVisible(SLOW);
+  await expect(page.getByRole("button", { name: "All sections" })).toBeHidden();
+  await expect(page.getByText(/^1 seat · /)).toBeVisible();
+  await expect(page.getByTestId("selection-count")).toHaveText("1");
+});

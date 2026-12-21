@@ -7,6 +7,11 @@ import { getCameraLimits } from "./camera";
 import { CameraRig } from "./CameraRig";
 import { InteractionLayer } from "./InteractionLayer";
 import { formatSeatTooltip, formatSectionTooltip } from "./hud/format";
+import { BackButton } from "./hud/BackButton";
+import { FOCUS_CSS } from "./hud/styles";
+import { Notice } from "./hud/Notice";
+import { SummaryBar } from "./hud/SummaryBar";
+import { summarizeSelection } from "./hud/summary";
 import { Tooltip } from "./hud/Tooltip";
 import { resolveClick } from "./interaction/click-logic";
 import {
@@ -44,6 +49,7 @@ export function SeatPicker({
   initialSelection,
   onSelectionChange,
   onViewSeat,
+  onContinue,
 }: SeatPickerProps) {
   const { config } = venue;
   const settings = useMemo(
@@ -92,6 +98,12 @@ export function SeatPicker({
   const hoveredSection = useInteraction(store, (s) => s.hoveredSection);
   const hoveredSeat = useInteraction(store, (s) => s.hoveredSeat);
   const selected = useInteraction(store, (s) => s.selected);
+  const notice = useInteraction(store, (s) => s.notice);
+  const dismissNotice = useCallback(() => store.dismissNotice(), [store]);
+  const pickedSeats = useMemo(() => toPickedSeats(venue, selected), [venue, selected]);
+  const summary = summarizeSelection(pickedSeats);
+  const onContinueRef = useRef(onContinue);
+  onContinueRef.current = onContinue;
   const selectedSet = useMemo(() => new Set(selected), [selected]);
 
   const sectionIndex = view.kind === "section" ? view.sectionIndex : -1;
@@ -162,6 +174,17 @@ export function SeatPicker({
         )}
         <CameraRig venue={venue} store={store} />
       </Canvas>
+      <style>{FOCUS_CSS}</style>
+      {view.kind === "section" && <BackButton onBack={() => store.back()} />}
+      <Notice
+        text={notice === "limit" ? "You can select up to 8 seats." : null}
+        onDismiss={dismissNotice}
+      />
+      <SummaryBar
+        label={summary.label}
+        count={summary.count}
+        onContinue={() => onContinueRef.current?.(pickedSeats)}
+      />
       <Tooltip text={tooltip} />
     </div>
   );
