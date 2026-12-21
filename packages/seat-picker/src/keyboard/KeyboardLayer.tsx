@@ -3,6 +3,7 @@
 import { getSeatInfo, getSectionOrder, getSectionSummary, type Venue } from "@seatly/venue-core";
 import { useEffect, useMemo, useRef, useState, type CSSProperties } from "react";
 import type { InteractionStore } from "../interaction/store";
+import type { InputEvent } from "./input-mode";
 import { announceSeat, announceSection } from "./announce";
 import { moveSeat, nextSection, type SeatMove } from "./navigation";
 
@@ -13,7 +14,7 @@ export interface KeyboardLayerProps {
   /** Same handler as the mouse: detail 1 toggles, detail 2 selects and opens the view. */
   onSeatAction: (seatIndex: number, detail: number) => void;
   /** Reports which input was used last, so the tooltip can anchor to a fixed spot. */
-  onInputChange: (input: "keyboard" | "pointer") => void;
+  onInputChange: (event: InputEvent) => void;
 }
 
 const VISUALLY_HIDDEN: CSSProperties = {
@@ -92,11 +93,11 @@ export function KeyboardLayer({
         if (state.view.kind !== "section") return;
         const from = state.view.sectionIndex;
         store.back();
-        latest.current.onInputChange("keyboard");
+        latest.current.onInputChange("key");
         focusSection(from);
       } else if (e.key in ARROWS) {
         const { move, dir } = ARROWS[e.key]!;
-        latest.current.onInputChange("keyboard");
+        latest.current.onInputChange("key");
         if (state.view.kind === "overview") {
           focusSection(nextSection(order, state.hoveredSection, dir));
         } else {
@@ -109,7 +110,7 @@ export function KeyboardLayer({
           );
         }
       } else if (activation) {
-        latest.current.onInputChange("keyboard");
+        latest.current.onInputChange("key");
         if (state.view.kind === "overview") {
           if (state.hoveredSection === null) return;
           const target = state.hoveredSection;
@@ -132,9 +133,10 @@ export function KeyboardLayer({
       if (e.relatedTarget instanceof Node && container.contains(e.relatedTarget)) return;
       store.hoverSection(null);
       store.hoverSeat(null);
+      latest.current.onInputChange("blur");
       setMessage("");
     };
-    const onPointerMove = () => latest.current.onInputChange("pointer");
+    const onPointerMove = () => latest.current.onInputChange("pointermove");
 
     container.addEventListener("keydown", onKeyDown);
     container.addEventListener("focusout", onFocusOut);

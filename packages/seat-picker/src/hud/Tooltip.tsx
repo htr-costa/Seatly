@@ -12,6 +12,8 @@ const OFFSET = 16;
 /** Rough size used to keep the tooltip inside the window. */
 const MAX_WIDTH = 280;
 const HEIGHT = 40;
+/** Distance from the top of the window for the keyboard-anchored tooltip. */
+const ANCHOR_TOP = 72;
 
 /** Plain DOM tooltip following the pointer; DESIGN.md translucent dark glass. */
 export function Tooltip({ text, anchored = false }: TooltipProps) {
@@ -27,10 +29,9 @@ export function Tooltip({ text, anchored = false }: TooltipProps) {
   const maxTop = Math.max(0, window.innerHeight - HEIGHT - OFFSET);
   const style: CSSProperties = {
     position: "fixed",
-    left: anchored
-      ? Math.max(0, (window.innerWidth - MAX_WIDTH) / 2)
-      : Math.min(x + OFFSET, maxLeft),
-    top: anchored ? 72 : Math.min(y + OFFSET, maxTop),
+    left: anchored ? "50%" : Math.min(x + OFFSET, maxLeft),
+    top: anchored ? ANCHOR_TOP : Math.min(y + OFFSET, maxTop),
+    transform: anchored ? "translateX(-50%)" : undefined,
     maxWidth: MAX_WIDTH,
     padding: "8px 12px",
     borderRadius: 12,

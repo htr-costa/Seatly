@@ -7,6 +7,12 @@ import { getCameraLimits } from "./camera";
 import { CameraRig } from "./CameraRig";
 import { InteractionLayer } from "./InteractionLayer";
 import { KeyboardLayer } from "./keyboard/KeyboardLayer";
+import {
+  nextInputMode,
+  shouldApplyPick,
+  shouldClearOnLeave,
+  type InputMode,
+} from "./keyboard/input-mode";
 import { formatSeatTooltip, formatSectionTooltip } from "./hud/format";
 import { BackButton } from "./hud/BackButton";
 import { FOCUS_CSS } from "./hud/styles";
@@ -95,7 +101,12 @@ export function SeatPicker({
     store.setAvailability(availability);
   }, [store, availability]);
 
-  const [input, setInput] = useState<"keyboard" | "pointer">("pointer");
+  const [input, setInput] = useState<InputMode>("pointer");
+  const inputRef = useRef<InputMode>("pointer");
+  const changeInput = useCallback((event: Parameters<typeof nextInputMode>[1]) => {
+    inputRef.current = nextInputMode(inputRef.current, event);
+    setInput(inputRef.current);
+  }, []);
   const view = useInteraction(store, (s) => s.view);
   const hoveredSection = useInteraction(store, (s) => s.hoveredSection);
   const hoveredSeat = useInteraction(store, (s) => s.hoveredSeat);
@@ -135,8 +146,12 @@ export function SeatPicker({
       role="application"
       aria-label="Seat picker. Arrow keys move, Enter selects or zooms, V views a seat, Escape goes back."
       tabIndex={0}
-      onPointerDown={(e) => e.currentTarget.focus({ preventScroll: true })}
+      onPointerDown={(e) => {
+        changeInput("pointerdown");
+        e.currentTarget.focus({ preventScroll: true });
+      }}
       onPointerLeave={() => {
+        if (!shouldClearOnLeave(inputRef.current)) return;
         store.hoverSection(null);
         store.hoverSeat(null);
       }}
@@ -153,6 +168,7 @@ export function SeatPicker({
           venue={venue}
           mode={pickMode}
           onPick={(r) => {
+            if (!shouldApplyPick(inputRef.current)) return;
             const zoomed = store.getState().view.kind === "section";
             // A seat result in the overview is a stale in-flight result; sections are
             // valid in both views (zoomed: another section to switch to).
@@ -191,7 +207,7 @@ export function SeatPicker({
         store={store}
         getAvailability={() => availabilityRef.current}
         onSeatAction={onSeatClick}
-        onInputChange={setInput}
+        onInputChange={changeInput}
       />
       <Tooltip text={tooltip} anchored={input === "keyboard"} />
     </div>

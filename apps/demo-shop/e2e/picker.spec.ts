@@ -266,7 +266,6 @@ test("keyboard can zoom, select and go back", async ({ page }) => {
 
   await page.keyboard.press("Enter");
   await expect(page.locator("[data-view='section']")).toBeVisible(SLOW);
-  await page.waitForTimeout(3500);
   await expect(live).toContainText(/^Row \d+, seat \d+/);
   const seatText = await live.textContent();
   await page.keyboard.press("ArrowRight");
@@ -279,4 +278,26 @@ test("keyboard can zoom, select and go back", async ({ page }) => {
   await page.keyboard.press("Escape");
   await expect(page.locator("[data-view='overview']")).toBeVisible(SLOW);
   await expect(page.getByTestId("selection-count")).toHaveText("1");
+});
+
+test("keyboard focus survives a resting mouse during the zoom animation", async ({ page }) => {
+  test.setTimeout(180_000);
+  await openLow(page);
+  const box = (await page.locator("canvas").boundingBox())!;
+  await page.mouse.move(box.x + box.width / 2, box.y + box.height * 0.6, { steps: 3 });
+  const live = page.locator("[aria-live='polite']");
+  await page.keyboard.press("Tab");
+  await page.keyboard.press("ArrowRight");
+  await page.keyboard.press("Enter");
+  await expect(page.locator("[data-view='section']")).toBeVisible(SLOW);
+  await expect(live).toContainText(/^Row \d+, seat \d+/);
+  const text = (await live.textContent()) ?? "";
+  // Let the zoom animation finish, re-checking that nothing replaces the focused seat.
+  for (let i = 0; i < 8; i++) {
+    await page.waitForTimeout(500);
+    await expect(live).toHaveText(text);
+    await expect(page.getByRole("tooltip")).toContainText(
+      text.split(", ").slice(0, 2).join(" · ").replace("seat", "Seat"),
+    );
+  }
 });
