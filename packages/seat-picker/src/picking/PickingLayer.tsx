@@ -5,6 +5,7 @@ import type { Venue } from "@seatly/venue-core";
 import { useEffect, useMemo, useRef } from "react";
 import {
   BoxGeometry,
+  DoubleSide,
   Color,
   InstancedBufferAttribute,
   InstancedMesh,
@@ -13,9 +14,11 @@ import {
   NearestFilter,
   Quaternion,
   Scene,
+  type Material,
   Vector3,
   WebGLRenderTarget,
 } from "three";
+import { OCCLUDER_LAYER } from "./occluder";
 import { decodeId, fillIdColors } from "./id-codec";
 import { resolvePickResult, type PickResult } from "./pick-result";
 
@@ -63,6 +66,20 @@ export function PickingLayer({ venue, mode, onPick }: PickingLayerProps): null {
     return t;
   }, []);
   const scene = useMemo(() => new Scene(), []);
+  // Black, depth-writing override for occluders (walls, roof); decodes to id 0.
+  const occluderMaterial = useMemo(
+    () =>
+      new MeshBasicMaterial({
+        color: 0x000000,
+        toneMapped: false,
+        fog: false,
+        side: DoubleSide,
+        polygonOffset: true,
+        polygonOffsetFactor: 2,
+        polygonOffsetUnits: 2,
+      }),
+    [],
+  );
   const geometry = useMemo(() => new BoxGeometry(...SEAT_SIZE), []);
   const material = useMemo(() => {
     const m = new MeshBasicMaterial({ toneMapped: false, fog: false });
@@ -139,13 +156,14 @@ export function PickingLayer({ venue, mode, onPick }: PickingLayerProps): null {
   useEffect(
     () => () => {
       target.dispose();
+      occluderMaterial.dispose();
       geometry.dispose();
       material.dispose();
     },
-    [target, geometry, material],
+    [target, geometry, material, occluderMaterial],
   );
 
-  useFrame(({ camera }) => {
+  useFrame(({ camera, scene: mainScene }) => {
     const p = pointer.current;
     if (!p) return;
     const cameraKey = `${camera.matrixWorld.elements.join(",")}|${(camera as { zoom: number }).zoom}`;
@@ -170,6 +188,22 @@ export function PickingLayer({ venue, mode, onPick }: PickingLayerProps): null {
       gl.autoClear = true;
       gl.setClearColor(0x000000, 1);
       gl.clear();
+      // Occluder pass: only OCCLUDER_LAYER objects of the main scene, drawn black.
+      const prevMask = camera.layers.mask;
+      const prevOverride: Material | null = mainScene.overrideMaterial;
+      const prevBackground = mainScene.background;
+      try {
+        camera.layers.set(OCCLUDER_LAYER);
+        mainScene.overrideMaterial = occluderMaterial;
+        mainScene.background = null;
+        gl.render(mainScene, camera);
+      } finally {
+        camera.layers.mask = prevMask;
+        mainScene.overrideMaterial = prevOverride;
+        mainScene.background = prevBackground;
+      }
+      // Id pass on top of the occluder depth.
+      gl.autoClear = false;
       gl.render(scene, camera);
       gl.readRenderTargetPixels(target, 0, 0, 1, 1, pixel);
     } finally {

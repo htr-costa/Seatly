@@ -1,12 +1,9 @@
 "use client";
 
-import type { CSSProperties } from "react";
+import { useEffect, useState, type CSSProperties } from "react";
 
 export interface TooltipProps {
   text: string | null;
-  /** Pointer position in window coordinates. */
-  x: number;
-  y: number;
 }
 
 const OFFSET = 16;
@@ -15,7 +12,14 @@ const MAX_WIDTH = 280;
 const HEIGHT = 40;
 
 /** Plain DOM tooltip following the pointer; DESIGN.md translucent dark glass. */
-export function Tooltip({ text, x, y }: TooltipProps) {
+export function Tooltip({ text }: TooltipProps) {
+  // Pointer state lives here so moving the pointer never re-renders the 3D scene.
+  const [{ x, y }, setPointer] = useState({ x: 0, y: 0 });
+  useEffect(() => {
+    const onMove = (e: PointerEvent) => setPointer({ x: e.clientX, y: e.clientY });
+    window.addEventListener("pointermove", onMove, { passive: true });
+    return () => window.removeEventListener("pointermove", onMove);
+  }, []);
   if (text === null) return null;
   const maxLeft = Math.max(0, window.innerWidth - MAX_WIDTH - OFFSET);
   const maxTop = Math.max(0, window.innerHeight - HEIGHT - OFFSET);

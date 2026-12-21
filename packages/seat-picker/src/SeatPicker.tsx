@@ -3,7 +3,7 @@
 import { OrbitControls } from "@react-three/drei";
 import { Canvas } from "@react-three/fiber";
 import { getSeatInfo, getSectionSummary, type SeatInfo, type Venue } from "@seatly/venue-core";
-import { useEffect, useMemo, useRef, useState } from "react";
+import { useEffect, useMemo, useRef } from "react";
 import { getCameraLimits } from "./camera";
 import { formatSectionTooltip } from "./hud/format";
 import { Tooltip } from "./hud/Tooltip";
@@ -60,7 +60,7 @@ export function SeatPicker({
     [quality],
   );
   const limits = useMemo(() => getCameraLimits(config), [config]);
-  const far = limits.maxDistance + getStadiumExtent(config).radius;
+  const far = useMemo(() => limits.maxDistance + getStadiumExtent(config).radius, [limits, config]);
 
   const onChangeRef = useRef(onSelectionChange);
   onChangeRef.current = onSelectionChange;
@@ -90,7 +90,6 @@ export function SeatPicker({
   const selected = useInteraction(store, (s) => s.selected);
   const selectedSet = useMemo(() => new Set(selected), [selected]);
 
-  const [pointer, setPointer] = useState({ x: 0, y: 0 });
   const tooltip =
     view.kind === "overview" && hoveredSection !== null
       ? formatSectionTooltip(getSectionSummary(venue, availability, hoveredSection))
@@ -100,7 +99,6 @@ export function SeatPicker({
     <div
       data-view={view.kind}
       style={{ position: "relative", width: "100%", height: "100%" }}
-      onPointerMove={(e) => setPointer({ x: e.clientX, y: e.clientY })}
       onPointerLeave={() => store.hoverSection(null)}
     >
       <Canvas
@@ -131,7 +129,7 @@ export function SeatPicker({
           maxDistance={limits.maxDistance}
         />
       </Canvas>
-      <Tooltip text={tooltip} x={pointer.x} y={pointer.y} />
+      <Tooltip text={tooltip} />
     </div>
   );
 }

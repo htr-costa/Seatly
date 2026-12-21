@@ -34,8 +34,8 @@ for (const [label, url] of [
     await hoverSomeSection(page);
     await expect(page.getByRole("tooltip")).toContainText("free", { timeout: 30_000 });
 
-    await page.mouse.move(2, 2, { steps: 4 });
-    await page.mouse.move(2, 2);
+    // A real leave: the canvas fills the viewport, so moving inside it never leaves.
+    await page.locator("canvas").dispatchEvent("pointerleave");
     await expect(page.getByRole("tooltip")).toBeHidden({ timeout: 30_000 });
   });
 }
