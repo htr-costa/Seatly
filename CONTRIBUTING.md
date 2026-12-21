@@ -27,7 +27,7 @@ A message such as `fixed stuff` is rejected by commitlint locally (husky `commit
 
 - Use the pull request template.
 - Keep it focused on one task, with a clear description of what and why.
-- All checks in CI must pass: lint, format, typecheck, tests, and the branch/commit convention checks.
+- All checks in CI must pass: lint, format, typecheck, tests, the demo shop build, and the branch/commit convention checks.
 - Update docs (and add an ADR for architectural decisions) when behavior or design changes.
 - Pull requests are squash merged into `main`, so the PR title must itself be a valid Conventional Commit.
 
@@ -39,6 +39,7 @@ pnpm lint
 pnpm format:check # pnpm format to fix
 pnpm typecheck
 pnpm test
+pnpm build         # builds the demo shop
 ```
 
 Line endings are LF everywhere. Write all code, docs, commits and PRs in English.

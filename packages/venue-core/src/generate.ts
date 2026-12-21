@@ -1,6 +1,7 @@
 import { parseVenueConfig } from "./config";
 import type { GeneratedRow, GeneratedSection, Venue } from "./generated-types";
 import { createOutline } from "./outline";
+import { rowHeight, rowOffset } from "./rows";
 import type { VenueConfig } from "./types";
 
 export class VenueGenerationError extends Error {
@@ -37,7 +38,7 @@ export function generateVenue(input: VenueConfig): Venue {
     const rows: Plan[] = [];
     let sectionSeats = 0;
     for (let r = from; r < to; r++) {
-      const offset = tier.startOffset + r * tier.rowDepth;
+      const offset = rowOffset(tier, r);
       const arc = outline.arcLength(section.span.from, section.span.to, offset);
       const count = Math.floor((arc - config.sectionGap) / tier.seatWidth);
       if (count < 1) {
@@ -45,7 +46,7 @@ export function generateVenue(input: VenueConfig): Venue {
           `Section "${section.id}" row ${r + 1} has no room for a seat (arc ${arc.toFixed(2)} m)`,
         );
       }
-      rows.push({ rowIndex: r, offset, y: tier.baseHeight + r * tier.rowRise, count });
+      rows.push({ rowIndex: r, offset, y: rowHeight(tier, r), count });
       sectionSeats += count;
     }
     if (sectionSeats === 0) {

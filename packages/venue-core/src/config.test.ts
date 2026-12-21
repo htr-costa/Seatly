@@ -130,4 +130,31 @@ describe("parseVenueConfig", () => {
     c.sections.push({ ...section(c), id: "s2", span: { from: 0.5, to: 1 } });
     expect(parseVenueConfig(c).sections).toHaveLength(2);
   });
+
+  it("rejects more than 256 zones", () => {
+    const c = valid();
+    c.zones = Array.from({ length: 257 }, (_, i) => ({
+      id: `z${i}`,
+      name: `Z${i}`,
+      basePriceCents: 100,
+    }));
+    c.sections[0]!.zoneId = "z0";
+    expect(() => parseVenueConfig(c)).toThrow(/256 zones/);
+  });
+  it("accepts exactly 256 zones", () => {
+    const c = valid();
+    c.zones = Array.from({ length: 256 }, (_, i) => ({
+      id: `z${i}`,
+      name: `Z${i}`,
+      basePriceCents: 100,
+    }));
+    c.sections[0]!.zoneId = "z0";
+    expect(() => parseVenueConfig(c)).not.toThrow();
+  });
+  it("rejects more than 65535 sections", () => {
+    const c = valid();
+    const s = c.sections[0]!;
+    c.sections = Array.from({ length: 65536 }, (_, i) => ({ ...s, id: `s${i}` }));
+    expect(() => parseVenueConfig(c)).toThrow(/65535 sections/);
+  });
 });

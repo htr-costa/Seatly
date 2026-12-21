@@ -9,7 +9,7 @@ const LAMP = "#FFC857"; // --accent-floodlight
 const PYLON_WIDTH = 1.2;
 const PANEL: [number, number, number] = [9, 5, 0.6];
 
-/** Four pylons with an emissive lamp panel facing the pitch. No real lights yet. */
+/** Four pylons with an emissive lamp panel facing the pitch. The matching spotlights live in NightLighting. */
 export function Floodlights({ config }: { config: VenueConfig }) {
   const positions = useMemo(() => getFloodlightPositions(config), [config]);
   return (
@@ -25,7 +25,7 @@ export function Floodlights({ config }: { config: VenueConfig }) {
             <meshStandardMaterial
               color={LAMP}
               emissive={LAMP}
-              emissiveIntensity={2}
+              emissiveIntensity={4}
               toneMapped={false}
             />
           </mesh>

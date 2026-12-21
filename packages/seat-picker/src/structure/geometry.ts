@@ -1,4 +1,10 @@
-import { createOutline, type Outline, type VenueConfig } from "@seatly/venue-core";
+import {
+  createOutline,
+  rowHeight,
+  rowOffset,
+  type Outline,
+  type VenueConfig,
+} from "@seatly/venue-core";
 import { BufferGeometry, Float32BufferAttribute } from "three";
 
 /** Points around the perimeter used to sample the outline. */
@@ -94,23 +100,35 @@ export function buildBowlShellGeometry(config: VenueConfig, tierId: string): Buf
   const half = tier.rowDepth / 2;
   const profile: Profile = [[tier.startOffset - half, 0]];
   for (let r = 0; r < tier.rowCount; r++) {
-    const offset = tier.startOffset + r * tier.rowDepth;
-    const y = tier.baseHeight + r * tier.rowRise - SEAT_CLEARANCE;
+    const offset = rowOffset(tier, r);
+    const y = rowHeight(tier, r) - SEAT_CLEARANCE;
     profile.push([offset - half, y], [offset + half, y]);
   }
-  profile.push([tier.startOffset + (tier.rowCount - 1) * tier.rowDepth + half, 0]);
+  profile.push([rowOffset(tier, tier.rowCount - 1) + half, 0]);
   return sweepProfile(outlineOf(config), profile);
 }
 
 function roofExtent(config: VenueConfig) {
   const tier = topTier(config);
-  const lastOffset = tier.startOffset + (tier.rowCount - 1) * tier.rowDepth;
-  const topY = tier.baseHeight + (tier.rowCount - 1) * tier.rowRise;
+  const lastOffset = rowOffset(tier, tier.rowCount - 1);
+  const topY = rowHeight(tier, tier.rowCount - 1);
   return {
     inner: lastOffset - ROOF_COVER * tier.rowCount * tier.rowDepth,
     outer: lastOffset + tier.rowDepth / 2 + ROOF_OVERHANG,
     topY: topY + ROOF_CLEARANCE,
   };
+}
+
+/** Half-sizes of the outermost stadium footprint (roof edge), meters from the center. */
+export function getStadiumExtent(config: VenueConfig): {
+  halfLength: number;
+  halfWidth: number;
+  radius: number;
+} {
+  const { outer } = roofExtent(config);
+  const halfLength = config.pitch.length / 2 + outer;
+  const halfWidth = config.pitch.width / 2 + outer;
+  return { halfLength, halfWidth, radius: Math.hypot(halfLength, halfWidth) };
 }
 
 /** Roof ring over the top tier; slopes slightly down toward the outside. */

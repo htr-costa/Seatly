@@ -13,3 +13,9 @@ export {
   buildRoofGeometry,
   getFloodlightPositions,
 } from "./structure/geometry";
+export type { CameraLimits } from "./camera";
+export { getCameraLimits } from "./camera";
+export type { QualityPreset, QualitySettings } from "./quality";
+export { getQualitySettings } from "./quality";
+export { NightLighting } from "./NightLighting";
+export type { NightLightingProps } from "./NightLighting";

@@ -10,7 +10,7 @@ Seatly must support several venues (a football stadium and a basketball arena in
 
 ## Decision
 
-A venue is plain data validated by `venue-core` (planned package); the 3D scene only renders it. Rendering code contains no venue-specific logic.
+A venue is plain data validated by `venue-core`; the 3D scene only renders it. Rendering code contains no venue-specific logic.
 
 The data uses a parametric bowl model rather than per-seat coordinates:
 

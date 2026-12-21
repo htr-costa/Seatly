@@ -3,9 +3,9 @@ import { generateVenue } from "../generate";
 import { parseVenueConfig } from "../config";
 import { auroraPark } from "./aurora-park";
 
-const started = performance.now();
+const started = Date.now();
 const venue = generateVenue(auroraPark);
-const generationMs = performance.now() - started;
+const generationMs = Date.now() - started;
 
 const zoneOf = (sectionId: string): string =>
   venue.sections.find((s) => s.id === sectionId)!.zoneId;
@@ -47,21 +47,20 @@ describe("auroraPark", () => {
     expect(new Set(venue.seatIds).size).toBe(venue.seatCount);
   });
 
-  it("covers the perimeter of each tier without overlaps", () => {
+  it("covers the perimeter of each tier with no gaps or overlaps", () => {
     for (const tier of auroraPark.tiers) {
       const spans = auroraPark.sections
         .filter((s) => s.tierId === tier.id)
         .map((s) => s.span)
         .sort((a, b) => a.from - b.from);
+      expect(spans[0]!.from, `${tier.id} first span`).toBe(0);
+      expect(spans[spans.length - 1]!.to, `${tier.id} last span`).toBe(1);
       for (let i = 1; i < spans.length; i++) {
-        expect(spans[i]!.from, `${tier.id} span ${i}`).toBeGreaterThanOrEqual(
-          spans[i - 1]!.to - 1e-9,
-        );
+        expect(
+          Math.abs(spans[i]!.from - spans[i - 1]!.to),
+          `${tier.id} span ${i}`,
+        ).toBeLessThanOrEqual(1e-9);
       }
-      const sum = spans.reduce((acc, s) => acc + (s.to - s.from), 0);
-      // The gap is carved out of each section, so spans themselves tile the loop.
-      const tolerance = (spans.length * auroraPark.sectionGap) / 250;
-      expect(Math.abs(sum - 1), tier.id).toBeLessThanOrEqual(tolerance);
     }
   });
 

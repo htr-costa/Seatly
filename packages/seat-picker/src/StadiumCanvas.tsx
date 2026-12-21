@@ -4,53 +4,48 @@ import { OrbitControls } from "@react-three/drei";
 import { Canvas } from "@react-three/fiber";
 import type { Venue } from "@seatly/venue-core";
 import { useMemo } from "react";
+import { getCameraLimits } from "./camera";
+import { NightLighting } from "./NightLighting";
+import { getQualitySettings, type QualityPreset } from "./quality";
 import { SeatField } from "./SeatField";
 import { Floodlights } from "./structure/Floodlights";
+import { getStadiumExtent } from "./structure/geometry";
 import { Pitch } from "./structure/Pitch";
 import { StadiumStructure } from "./structure/StadiumStructure";
 
 export interface StadiumCanvasProps {
   venue: Venue;
   availability: Uint8Array;
-  quality?: "high" | "medium" | "low";
-}
-
-// DESIGN.md token: --bg-night.
-const BG_NIGHT = "#0B0F1A";
-
-// Temporary framing: reach of the stands from the origin; replaced by getCameraLimits later.
-function stadiumRadius(venue: Venue): number {
-  const { length, width } = venue.config.pitch;
-  const p = venue.seats.positions;
-  let reach = Math.max(length, width) / 2;
-  for (let i = 0; i < venue.seatCount; i++) {
-    reach = Math.max(reach, Math.abs(p[i * 3]!), Math.abs(p[i * 3 + 2]!));
-  }
-  return reach;
+  quality?: QualityPreset;
 }
 
 export function StadiumCanvas({ venue, availability, quality = "high" }: StadiumCanvasProps) {
-  const reach = useMemo(() => stadiumRadius(venue), [venue]);
-  const dpr = quality === "low" ? 1 : 2;
+  const { config } = venue;
+  const settings = useMemo(
+    () => getQualitySettings(quality, typeof window === "undefined" ? 1 : window.devicePixelRatio),
+    [quality],
+  );
+  const limits = useMemo(() => getCameraLimits(config), [config]);
+  const far = limits.maxDistance + getStadiumExtent(config).radius;
   return (
     <Canvas
-      dpr={[1, dpr]}
-      camera={{ position: [0, reach * 1.1, reach * 1.5], fov: 45, near: 1, far: reach * 10 }}
+      dpr={settings.dpr}
+      shadows={settings.shadows}
+      camera={{ position: limits.initialPosition, fov: 45, near: 1, far }}
     >
-      <color attach="background" args={[BG_NIGHT]} />
-      {/* Temporary fill; the night lighting task replaces it. */}
-      <hemisphereLight args={["#A9B1C3", "#1B2335", 0.6]} />
-      <ambientLight intensity={0.8} />
-      <directionalLight position={[40, 80, 30]} intensity={1.2} />
-      <Pitch config={venue.config} />
-      <StadiumStructure config={venue.config} />
-      <Floodlights config={venue.config} />
+      <NightLighting config={config} quality={settings} />
+      <Pitch config={config} />
+      <StadiumStructure config={config} />
+      <Floodlights config={config} />
       <SeatField venue={venue} availability={availability} />
       <OrbitControls
+        makeDefault
+        target={limits.target}
         enablePan={false}
-        maxPolarAngle={Math.PI / 2 - 0.05}
-        minDistance={30}
-        maxDistance={reach * 4}
+        enableDamping
+        maxPolarAngle={limits.maxPolarAngle}
+        minDistance={limits.minDistance}
+        maxDistance={limits.maxDistance}
       />
     </Canvas>
   );
