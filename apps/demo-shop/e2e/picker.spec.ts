@@ -21,6 +21,49 @@ async function hoverSomeSection(page: Page): Promise<void> {
   }
 }
 
+const LOW = "/dev/stadium?quality=low";
+const SLOW = { timeout: 60_000 };
+
+async function openLow(page: Page): Promise<void> {
+  await page.goto(LOW);
+  await expect(page.locator("[data-view='overview']")).toBeVisible();
+  await page.waitForTimeout(4000);
+}
+
+test("clicking a section zooms in and Escape returns", async ({ page }) => {
+  await openLow(page);
+  await hoverSomeSection(page);
+  await expect(page.getByRole("tooltip")).toBeVisible(SLOW);
+  await page.mouse.down();
+  await page.mouse.up();
+  await expect(page.locator("[data-view='section']")).toBeVisible(SLOW);
+  await page.waitForTimeout(3000);
+  await page.keyboard.press("Escape");
+  await expect(page.locator("[data-view='overview']")).toBeVisible(SLOW);
+});
+
+test("dragging the camera does not enter a section", async ({ page }) => {
+  await openLow(page);
+  await hoverSomeSection(page);
+  await expect(page.getByRole("tooltip")).toBeVisible(SLOW);
+  await page.mouse.down();
+  await page.mouse.move(0, 0, { steps: 1 });
+  await page.mouse.move(60, 40, { steps: 8 });
+  await page.mouse.up();
+  await page.waitForTimeout(2000);
+  await expect(page.locator("[data-view='overview']")).toBeVisible();
+});
+
+test("clicking empty background in the overview does nothing", async ({ page }) => {
+  await openLow(page);
+  await page.mouse.move(5, 5, { steps: 3 });
+  await page.waitForTimeout(1500);
+  await page.mouse.down();
+  await page.mouse.up();
+  await page.waitForTimeout(1500);
+  await expect(page.locator("[data-view='overview']")).toBeVisible();
+});
+
 for (const [label, url] of [
   ["low", "/dev/stadium?quality=low"],
   ["high", "/dev/stadium"],
