@@ -56,11 +56,14 @@ test("dragging the camera does not enter a section", async ({ page }) => {
 
 test("clicking empty background in the overview does nothing", async ({ page }) => {
   await openLow(page);
-  await page.mouse.move(5, 5, { steps: 3 });
-  await page.waitForTimeout(1500);
+  const box = (await page.locator("canvas").boundingBox())!;
+  // The sky corner of the canvas is known to be empty (no stadium geometry there).
+  await page.mouse.move(box.x + box.width * 0.5, box.y + 12, { steps: 3 });
+  await expect(page.getByRole("tooltip")).toBeHidden();
   await page.mouse.down();
   await page.mouse.up();
-  await page.waitForTimeout(1500);
+  await expect(page.locator("[data-view='overview']")).toBeVisible();
+  await page.waitForTimeout(1000);
   await expect(page.locator("[data-view='overview']")).toBeVisible();
 });
 

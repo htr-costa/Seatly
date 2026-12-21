@@ -82,7 +82,7 @@ export function createInteractionStore(opts: {
     hoverSeat: (index) => set({ hoveredSeat: index }),
     enterSection: (index) =>
       set({ view: { kind: "section", sectionIndex: index }, hoveredSeat: null }),
-    back: () => set({ view: { kind: "overview" }, hoveredSeat: null, hoveredSection: null }),
+    back: () => set({ view: { kind: "overview" }, hoveredSeat: null }),
     toggleSeat(index) {
       if (state.selected.includes(index)) {
         set({ selected: state.selected.filter((i) => i !== index), notice: null });

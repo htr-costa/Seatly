@@ -3,6 +3,7 @@
 import { useThree } from "@react-three/fiber";
 import { useEffect } from "react";
 import { DRAG_THRESHOLD_PX } from "./camera-focus";
+import { resolveCanvasClick } from "./interaction/canvas-click";
 import type { InteractionStore } from "./interaction/store";
 
 /**
@@ -25,12 +26,9 @@ export function InteractionLayer({ store }: { store: InteractionStore }): null {
       if (!start || e.button !== 0) return;
       if (Math.hypot(e.clientX - start.x, e.clientY - start.y) > DRAG_THRESHOLD_PX) return;
       const { view, hoveredSection } = store.getState();
-      if (view.kind === "overview") {
-        if (hoveredSection !== null) store.enterSection(hoveredSection);
-        return;
-      }
-      if (hoveredSection === null) store.back();
-      else if (hoveredSection !== view.sectionIndex) store.enterSection(hoveredSection);
+      const action = resolveCanvasClick(view, hoveredSection);
+      if (action.type === "enter") store.enterSection(action.sectionIndex);
+      else if (action.type === "back") store.back();
     };
     const onCancel = () => {
       down = null;

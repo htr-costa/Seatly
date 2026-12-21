@@ -17,15 +17,18 @@ const MIN_DISTANCE_FACTOR = 0.3;
 
 /**
  * Camera pose that frames one section from the pitch side. Pure data; no three.js.
- * The distance makes the section's bounding radius fit the vertical field of view.
+ * The distance makes the section's bounding radius fit the narrower of the vertical and horizontal fields of view.
  */
 export function getSectionCamera(
   venue: Venue,
   sectionIndex: number,
   fovDeg = 45,
+  aspect = 16 / 9,
 ): CameraPose & { minDistance: number } {
   const { center, outward, radius } = getSectionFocus(venue, sectionIndex);
-  const distance = (radius / Math.tan((fovDeg * Math.PI) / 360)) * MARGIN;
+  const fovV = (fovDeg * Math.PI) / 180;
+  const fovH = 2 * Math.atan(Math.tan(fovV / 2) * aspect);
+  const distance = (radius / Math.tan(Math.min(fovV, fovH) / 2)) * MARGIN;
   const horizontal = distance * Math.cos(SECTION_ELEVATION);
   return {
     target: [center.x, center.y, center.z],

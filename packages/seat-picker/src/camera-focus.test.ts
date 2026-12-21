@@ -47,3 +47,23 @@ describe("getSectionCamera", () => {
     });
   }
 });
+
+describe("getSectionCamera aspect", () => {
+  const distanceOf = (cam: ReturnType<typeof getSectionCamera>) =>
+    Math.hypot(
+      cam.position[0] - cam.target[0],
+      cam.position[1] - cam.target[1],
+      cam.position[2] - cam.target[2],
+    );
+
+  for (let s = 0; s < venue.sections.length; s++) {
+    it(`section ${s}: portrait is farther and fits the horizontal fov`, () => {
+      const { radius } = getSectionFocus(venue, s);
+      const portrait = distanceOf(getSectionCamera(venue, s, FOV, 9 / 16));
+      const wide = distanceOf(getSectionCamera(venue, s, FOV, 16 / 9));
+      expect(portrait).toBeGreaterThan(wide);
+      const fovH = 2 * Math.atan(Math.tan((FOV / 2) * (Math.PI / 180)) * (9 / 16));
+      expect(portrait).toBeGreaterThanOrEqual(radius / Math.tan(fovH / 2));
+    });
+  }
+});
