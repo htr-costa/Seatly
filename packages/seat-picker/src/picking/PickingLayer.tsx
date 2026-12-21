@@ -20,7 +20,13 @@ import {
 } from "three";
 import { OCCLUDER_LAYER } from "./occluder";
 import { decodeId, fillIdColors } from "./id-codec";
-import { isSamePick, resolvePickResult, resolveSeatModeMiss, type PickResult } from "./pick-result";
+import {
+  isSamePick,
+  recordedPick,
+  resolvePickResult,
+  resolveSeatModeMiss,
+  type PickResult,
+} from "./pick-result";
 
 export type { PickResult };
 
@@ -159,8 +165,7 @@ export function PickingLayer({ venue, mode, onPick, pickNowRef }: PickingLayerPr
       pointer.current = null;
       dirty.current = false;
       lastKey.current = "";
-      lastResult.current = null;
-      onPickRef.current(null);
+      lastResult.current = recordedPick(null, onPickRef.current(null));
     };
     el.addEventListener("pointermove", onMove);
     el.addEventListener("pointerdown", onMove);
@@ -257,7 +262,7 @@ export function PickingLayer({ venue, mode, onPick, pickNowRef }: PickingLayerPr
         : resolvePickResult(builtKind.current, seatId);
     if (isSamePick(lastResult.current, result)) return;
     // A rejected result is not remembered, so it is re-delivered once the gate opens.
-    lastResult.current = onPickRef.current(result) === false ? undefined : result;
+    lastResult.current = recordedPick(result, onPickRef.current(result));
   };
   const pickRef = useRef(pick);
   pickRef.current = pick;
