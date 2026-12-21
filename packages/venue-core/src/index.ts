@@ -2,3 +2,5 @@ export type { PriceZone, SectionConfig, SectionKind, TierConfig, Vec2, VenueConf
 export { parseVenueConfig, VenueConfigError } from "./config";
 export type { Outline } from "./outline";
 export { createOutline } from "./outline";
+export type { GeneratedRow, GeneratedSection, SeatBuffers, Venue } from "./generated-types";
+export { generateVenue, VenueGenerationError } from "./generate";
