@@ -17,10 +17,11 @@ import {
   WebGLRenderTarget,
 } from "three";
 import { decodeId, fillIdColors } from "./id-codec";
+import { resolvePickResult, type PickResult } from "./pick-result";
+
+export type { PickResult };
 
 export type PickMode = { kind: "section" } | { kind: "seat"; sectionIndex: number };
-
-export type PickResult = { kind: "section" | "seat"; index: number } | null;
 
 export type PickingLayerProps = {
   venue: Venue;
@@ -53,6 +54,7 @@ export function PickingLayer({ venue, mode, onPick }: PickingLayerProps): null {
   const dirty = useRef(true);
   const lastKey = useRef("");
   const lastResult = useRef<PickResult | undefined>(undefined);
+  const builtKind = useRef<"section" | "seat" | null>(null);
   const pixel = useMemo(() => new Uint8Array(4), []);
 
   const target = useMemo(() => {
@@ -98,9 +100,12 @@ export function PickingLayer({ venue, mode, onPick }: PickingLayerProps): null {
     mesh.instanceColor = new InstancedBufferAttribute(colors, 3);
     mesh.instanceMatrix.needsUpdate = true;
     scene.add(mesh);
+    builtKind.current = isSeatMode ? "seat" : "section";
+    lastResult.current = undefined;
     dirty.current = true;
     return () => {
       scene.remove(mesh);
+      builtKind.current = null;
       mesh.dispose();
     };
   }, [venue, seatSectionIndex, scene, geometry, material]);
@@ -186,7 +191,7 @@ export function PickingLayer({ venue, mode, onPick }: PickingLayerProps): null {
     }
 
     const id = decodeId(pixel[0]!, pixel[1]!, pixel[2]!);
-    const result: PickResult = id === 0 ? null : { kind: mode.kind, index: id - 1 };
+    const result: PickResult = resolvePickResult(builtKind.current, id);
     const prev = lastResult.current;
     const same =
       prev !== undefined &&
