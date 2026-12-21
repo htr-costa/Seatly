@@ -12,4 +12,14 @@ describe("@seatly/seat-picker public API", () => {
     expect(seatPicker.defaultSeatPalette.available).toHaveLength(3);
     expect(seatPicker.defaultSeatPalette.unavailable).toHaveLength(3);
   });
+
+  it("exports the stadium structure API", () => {
+    expect(typeof seatPicker.StadiumStructure).toBe("function");
+    expect(typeof seatPicker.Pitch).toBe("function");
+    expect(typeof seatPicker.Floodlights).toBe("function");
+    expect(typeof seatPicker.buildBowlShellGeometry).toBe("function");
+    expect(typeof seatPicker.buildRoofGeometry).toBe("function");
+    expect(typeof seatPicker.buildPitchLines).toBe("function");
+    expect(typeof seatPicker.getFloodlightPositions).toBe("function");
+  });
 });
