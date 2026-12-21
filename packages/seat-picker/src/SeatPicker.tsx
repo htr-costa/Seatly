@@ -1,16 +1,23 @@
 "use client";
 
 import { Canvas } from "@react-three/fiber";
-import { getSeatInfo, getSectionSummary, type SeatInfo, type Venue } from "@seatly/venue-core";
-import { useEffect, useMemo, useRef } from "react";
+import { getSeatInfo, getSectionSummary, type Venue } from "@seatly/venue-core";
+import { useCallback, useEffect, useMemo, useRef } from "react";
 import { getCameraLimits } from "./camera";
 import { CameraRig } from "./CameraRig";
 import { InteractionLayer } from "./InteractionLayer";
-import { formatSectionTooltip } from "./hud/format";
+import { formatSeatTooltip, formatSectionTooltip } from "./hud/format";
 import { Tooltip } from "./hud/Tooltip";
+import { resolveClick } from "./interaction/click-logic";
+import {
+  selectionFromIds,
+  toPickedSeat,
+  toPickedSeats,
+  type PickedSeat,
+} from "./interaction/picked-seat";
 import { createInteractionStore } from "./interaction/store";
 import { useInteraction } from "./interaction/use-interaction";
-import { PickingLayer } from "./picking/PickingLayer";
+import { PickingLayer, type PickMode } from "./picking/PickingLayer";
 import { getQualitySettings, type QualityPreset } from "./quality";
 import { SeatField } from "./SeatField";
 import { SectionOutline } from "./SectionOutline";
@@ -18,14 +25,7 @@ import { SelectionOutline } from "./SelectionOutline";
 import { StadiumScene } from "./StadiumScene";
 import { getStadiumExtent } from "./structure/geometry";
 
-export type PickedSeat = {
-  id: string;
-  sectionId: string;
-  row: number;
-  number: number;
-  priceCents: number;
-  accessible: boolean;
-};
+export type { PickedSeat };
 
 export type SeatPickerProps = {
   venue: Venue;
@@ -37,23 +37,13 @@ export type SeatPickerProps = {
   onContinue?: (seats: PickedSeat[]) => void;
 };
 
-function toPickedSeat(info: SeatInfo): PickedSeat {
-  return {
-    id: info.id,
-    sectionId: info.sectionId,
-    row: info.row,
-    number: info.number,
-    priceCents: info.priceCents,
-    accessible: info.accessible,
-  };
-}
-
 export function SeatPicker({
   venue,
   availability,
   quality = "high",
   initialSelection,
   onSelectionChange,
+  onViewSeat,
 }: SeatPickerProps) {
   const { config } = venue;
   const settings = useMemo(
@@ -66,21 +56,33 @@ export function SeatPicker({
   const onChangeRef = useRef(onSelectionChange);
   onChangeRef.current = onSelectionChange;
   const store = useMemo(() => {
-    const indexById = new Map<string, number>();
-    venue.seatIds.forEach((id, i) => indexById.set(id, i));
-    const initial: number[] = [];
-    for (const id of initialSelection ?? []) {
-      const i = indexById.get(id);
-      if (i !== undefined) initial.push(i);
-    }
+    const initial = selectionFromIds(venue, initialSelection);
     return createInteractionStore({
       availability,
       initialSelection: initial,
-      onSelectionChange: (selected) =>
-        onChangeRef.current?.(selected.map((i) => toPickedSeat(getSeatInfo(venue, i)))),
+      onSelectionChange: (selected) => onChangeRef.current?.(toPickedSeats(venue, selected)),
     });
     // The store is created once per venue; availability changes go through setAvailability.
   }, [venue]);
+
+  const onViewRef = useRef(onViewSeat);
+  onViewRef.current = onViewSeat;
+  const availabilityRef = useRef(availability);
+  availabilityRef.current = availability;
+
+  const onSeatClick = useCallback(
+    (seatIndex: number, detail: number) => {
+      if (availabilityRef.current[seatIndex] === 0) return;
+      if (resolveClick(detail) === "toggle") {
+        store.toggleSeat(seatIndex);
+        return;
+      }
+      // Double click: select (if the limit allows) and always open the view of an available seat.
+      store.ensureSeat(seatIndex);
+      onViewRef.current?.(toPickedSeat(venue, seatIndex));
+    },
+    [store, venue],
+  );
 
   useEffect(() => {
     store.setAvailability(availability);
@@ -88,13 +90,27 @@ export function SeatPicker({
 
   const view = useInteraction(store, (s) => s.view);
   const hoveredSection = useInteraction(store, (s) => s.hoveredSection);
+  const hoveredSeat = useInteraction(store, (s) => s.hoveredSeat);
   const selected = useInteraction(store, (s) => s.selected);
   const selectedSet = useMemo(() => new Set(selected), [selected]);
 
-  const tooltip =
-    view.kind === "overview" && hoveredSection !== null
-      ? formatSectionTooltip(getSectionSummary(venue, availability, hoveredSection))
-      : null;
+  const sectionIndex = view.kind === "section" ? view.sectionIndex : -1;
+  useEffect(() => {
+    // Entering a section: drop the overview hover so no stale outline or tooltip shows.
+    if (sectionIndex >= 0) store.hoverSection(null);
+  }, [store, sectionIndex]);
+
+  const pickMode = useMemo<PickMode>(
+    () => (sectionIndex >= 0 ? { kind: "seat", sectionIndex } : { kind: "section" }),
+    [sectionIndex],
+  );
+
+  let tooltip: string | null = null;
+  if (view.kind === "overview" && hoveredSection !== null) {
+    tooltip = formatSectionTooltip(getSectionSummary(venue, availability, hoveredSection));
+  } else if (view.kind === "section" && hoveredSeat !== null) {
+    tooltip = formatSeatTooltip(getSeatInfo(venue, hoveredSeat), availability[hoveredSeat] !== 0);
+  }
 
   return (
     <div
@@ -105,7 +121,10 @@ export function SeatPicker({
       onKeyDown={(e) => {
         if (e.key === "Escape") store.back();
       }}
-      onPointerLeave={() => store.hoverSection(null)}
+      onPointerLeave={() => {
+        store.hoverSection(null);
+        store.hoverSeat(null);
+      }}
     >
       <Canvas
         dpr={settings.dpr}
@@ -117,10 +136,19 @@ export function SeatPicker({
         <SelectionOutline venue={venue} selected={selected} />
         <PickingLayer
           venue={venue}
-          mode={{ kind: "section" }}
-          onPick={(r) => store.hoverSection(r && r.kind === "section" ? r.index : null)}
+          mode={pickMode}
+          onPick={(r) => {
+            const zoomed = store.getState().view.kind === "section";
+            // Ignore a result of the other mode that was in flight during a view switch.
+            if (r !== null && (r.kind === "seat") !== zoomed) return;
+            if (r === null) {
+              store.hoverSection(null);
+              store.hoverSeat(null);
+            } else if (r.kind === "section") store.hoverSection(r.index);
+            else store.hoverSeat(r.index);
+          }}
         />
-        <InteractionLayer store={store} />
+        <InteractionLayer store={store} onSeatClick={onSeatClick} />
         {view.kind === "overview" && hoveredSection !== null && (
           <SectionOutline venue={venue} sectionIndex={hoveredSection} />
         )}

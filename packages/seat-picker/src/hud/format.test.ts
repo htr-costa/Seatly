@@ -1,6 +1,6 @@
 import type { SectionSummary } from "@seatly/venue-core";
 import { describe, expect, it } from "vitest";
-import { formatPrice, formatSectionTooltip } from "./format";
+import { formatPrice, formatSeatTooltip, formatSectionTooltip } from "./format";
 
 const base: SectionSummary = {
   index: 0,
@@ -26,6 +26,28 @@ describe("format", () => {
   it("says sold out when nothing is free", () => {
     expect(formatSectionTooltip({ ...base, freeCount: 0 })).toBe(
       "Lower North 2 · $180.00 · sold out",
+    );
+  });
+});
+
+describe("formatSeatTooltip", () => {
+  const seat = { row: 8, number: 14, priceCents: 18000 };
+  it("formats row, seat and price", () => {
+    expect(formatSeatTooltip({ ...seat, accessible: false }, true)).toBe(
+      "Row 8 · Seat 14 · $180.00",
+    );
+  });
+  it("adds Accessible", () => {
+    expect(formatSeatTooltip({ ...seat, accessible: true }, true)).toBe(
+      "Row 8 · Seat 14 · $180.00 · Accessible",
+    );
+  });
+  it("adds Unavailable last", () => {
+    expect(formatSeatTooltip({ ...seat, accessible: true }, false)).toBe(
+      "Row 8 · Seat 14 · $180.00 · Accessible · Unavailable",
+    );
+    expect(formatSeatTooltip({ ...seat, accessible: false }, false)).toBe(
+      "Row 8 · Seat 14 · $180.00 · Unavailable",
     );
   });
 });

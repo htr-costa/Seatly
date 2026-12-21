@@ -85,3 +85,76 @@ for (const [label, url] of [
     await expect(page.getByRole("tooltip")).toBeHidden({ timeout: 30_000 });
   });
 }
+
+/** Last pointer position, tracked by the sweep helper. */
+const lastPointer = new WeakMap<Page, [number, number]>();
+async function pointerPosition(page: Page): Promise<[number, number]> {
+  return lastPointer.get(page)!;
+}
+
+/** Enters a section, keeps the pointer still, then wiggles it until a seat tooltip shows. */
+async function enterSectionAndFindSeat(
+  page: Page,
+  want: "any" | "available" | "unavailable",
+): Promise<void> {
+  await openLow(page);
+  await hoverSomeSection(page);
+  await expect(page.getByRole("tooltip")).toContainText("free", SLOW);
+  await page.mouse.down();
+  await page.mouse.up();
+  await expect(page.locator("[data-view='section']")).toBeVisible(SLOW);
+  await page.waitForTimeout(3500);
+  // Stale section data must not show while zoomed (the pointer has not moved yet).
+  await expect(page.getByRole("tooltip")).toBeHidden();
+  const box = (await page.locator("canvas").boundingBox())!;
+  const tooltip = page.getByRole("tooltip");
+  for (let attempt = 0; attempt < 6; attempt++) {
+    for (let fy = 0.3; fy <= 0.8; fy += 0.05) {
+      for (let fx = 0.3; fx <= 0.7; fx += 0.04) {
+        const pos: [number, number] = [box.x + box.width * fx, box.y + box.height * fy];
+        await page.mouse.move(...pos);
+        lastPointer.set(page, pos);
+        await page.waitForTimeout(120);
+        if (!(await tooltip.isVisible())) continue;
+        const text = (await tooltip.textContent()) ?? "";
+        expect(text).not.toContain("free");
+        if (want === "any") return;
+        if (want === "unavailable" ? text.includes("Unavailable") : !text.includes("Unavailable"))
+          return;
+      }
+    }
+  }
+}
+
+test("hovering a seat shows row, seat and price", async ({ page }) => {
+  await enterSectionAndFindSeat(page, "any");
+  await expect(page.getByRole("tooltip")).toHaveText(/^Row \d+ · Seat \d+ · \$\d+\.\d{2}/);
+});
+
+test("single click selects and second click removes", async ({ page }) => {
+  await enterSectionAndFindSeat(page, "available");
+  await expect(page.getByRole("tooltip")).toHaveText(/Row \d+/);
+  await page.mouse.down();
+  await page.mouse.up();
+  await expect(page.getByTestId("selection-count")).toHaveText("1", SLOW);
+  await page.waitForTimeout(600);
+  await page.mouse.down();
+  await page.mouse.up();
+  await expect(page.getByTestId("selection-count")).toHaveText("0", SLOW);
+});
+
+test("double click selects and fires view", async ({ page }) => {
+  await enterSectionAndFindSeat(page, "available");
+  await page.mouse.dblclick(...(await pointerPosition(page)));
+  await expect(page.getByTestId("selection-count")).toHaveText("1", SLOW);
+  await expect(page.getByTestId("viewed-seat")).not.toHaveText("none");
+});
+
+test("double click on an unavailable seat does nothing", async ({ page }) => {
+  await enterSectionAndFindSeat(page, "unavailable");
+  await expect(page.getByRole("tooltip")).toContainText("Unavailable");
+  await page.mouse.dblclick(...(await pointerPosition(page)));
+  await page.waitForTimeout(800);
+  await expect(page.getByTestId("selection-count")).toHaveText("0");
+  await expect(page.getByTestId("viewed-seat")).toHaveText("none");
+});
