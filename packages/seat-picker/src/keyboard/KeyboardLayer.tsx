@@ -3,7 +3,7 @@
 import { getSeatInfo, getSectionOrder, getSectionSummary, type Venue } from "@seatly/venue-core";
 import { useEffect, useMemo, useRef, useState, type CSSProperties } from "react";
 import type { InteractionStore } from "../interaction/store";
-import type { InputEvent } from "./input-mode";
+import { isRealPointerMove, type InputEvent } from "./input-mode";
 import { announceSeat, announceSection } from "./announce";
 import { moveSeat, nextSection, type SeatMove } from "./navigation";
 
@@ -136,7 +136,14 @@ export function KeyboardLayer({
       latest.current.onInputChange("blur");
       setMessage("");
     };
-    const onPointerMove = () => latest.current.onInputChange("pointermove");
+    let lastPointer: { x: number; y: number } | null = null;
+    const onPointerMove = (e: PointerEvent) => {
+      const next = { x: e.clientX, y: e.clientY };
+      // Tiny or repeated moves (layout shifts under a resting mouse) do not end keyboard mode.
+      if (!isRealPointerMove(lastPointer, next)) return;
+      lastPointer = next;
+      latest.current.onInputChange("pointermove");
+    };
 
     container.addEventListener("keydown", onKeyDown);
     container.addEventListener("focusout", onFocusOut);

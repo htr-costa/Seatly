@@ -1,6 +1,6 @@
 "use client";
 
-import { useFrame, useThree } from "@react-three/fiber";
+import { useFrame, useThree, type RootState } from "@react-three/fiber";
 import type { Venue } from "@seatly/venue-core";
 import { useEffect, useMemo, useRef } from "react";
 import {
@@ -20,7 +20,7 @@ import {
 } from "three";
 import { OCCLUDER_LAYER } from "./occluder";
 import { decodeId, fillIdColors } from "./id-codec";
-import { resolvePickResult, resolveSeatModeMiss, type PickResult } from "./pick-result";
+import { isSamePick, resolvePickResult, resolveSeatModeMiss, type PickResult } from "./pick-result";
 
 export type { PickResult };
 
@@ -29,7 +29,10 @@ export type PickMode = { kind: "section" } | { kind: "seat"; sectionIndex: numbe
 export type PickingLayerProps = {
   venue: Venue;
   mode: PickMode;
-  onPick: (result: PickResult) => void;
+  /** Return false to reject the result: it is not recorded, so it is re-delivered later. */
+  onPick: (result: PickResult) => boolean | void;
+  /** Filled with a function that drops the cache and picks synchronously under the pointer. */
+  pickNowRef?: { current: (() => void) | null };
 };
 
 const SEAT_SIZE: [number, number, number] = [0.45, 0.4, 0.45];
@@ -48,8 +51,9 @@ const clearColor = new Color();
  * through a view offset on the pixel under the pointer, at most once per frame
  * and only when the pointer, mode or camera changed.
  */
-export function PickingLayer({ venue, mode, onPick }: PickingLayerProps): null {
+export function PickingLayer({ venue, mode, onPick, pickNowRef }: PickingLayerProps): null {
   const gl = useThree((s) => s.gl);
+  const getState = useThree((s) => s.get);
   const onPickRef = useRef(onPick);
   onPickRef.current = onPick;
 
@@ -159,9 +163,11 @@ export function PickingLayer({ venue, mode, onPick }: PickingLayerProps): null {
       onPickRef.current(null);
     };
     el.addEventListener("pointermove", onMove);
+    el.addEventListener("pointerdown", onMove);
     el.addEventListener("pointerleave", onLeave);
     return () => {
       el.removeEventListener("pointermove", onMove);
+      el.removeEventListener("pointerdown", onMove);
       el.removeEventListener("pointerleave", onLeave);
     };
   }, [gl]);
@@ -176,7 +182,7 @@ export function PickingLayer({ venue, mode, onPick }: PickingLayerProps): null {
     [target, geometry, material, occluderMaterial],
   );
 
-  useFrame(({ camera, scene: mainScene }) => {
+  const pick = (camera: RootState["camera"], mainScene: Scene) => {
     const p = pointer.current;
     if (!p) return;
     const cameraKey = `${camera.matrixWorld.elements.join(",")}|${(camera as { zoom: number }).zoom}`;
@@ -249,14 +255,27 @@ export function PickingLayer({ venue, mode, onPick }: PickingLayerProps): null {
       seatId === 0 && builtKind.current === "seat"
         ? resolveSeatModeMiss(seatSectionIndex, sectionId)
         : resolvePickResult(builtKind.current, seatId);
-    const prev = lastResult.current;
-    const same =
-      prev !== undefined &&
-      (prev === result ||
-        (prev && result && prev.kind === result.kind && prev.index === result.index));
-    lastResult.current = result;
-    if (!same) onPickRef.current(result);
-  });
+    if (isSamePick(lastResult.current, result)) return;
+    // A rejected result is not remembered, so it is re-delivered once the gate opens.
+    lastResult.current = onPickRef.current(result) === false ? undefined : result;
+  };
+  const pickRef = useRef(pick);
+  pickRef.current = pick;
+
+  useEffect(() => {
+    if (!pickNowRef) return;
+    pickNowRef.current = () => {
+      lastResult.current = undefined;
+      dirty.current = true;
+      const s = getState();
+      pickRef.current(s.camera, s.scene);
+    };
+    return () => {
+      pickNowRef.current = null;
+    };
+  }, [pickNowRef, getState]);
+
+  useFrame(({ camera, scene: mainScene }) => pick(camera, mainScene));
 
   return null;
 }

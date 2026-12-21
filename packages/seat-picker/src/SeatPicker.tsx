@@ -103,6 +103,7 @@ export function SeatPicker({
 
   const [input, setInput] = useState<InputMode>("pointer");
   const inputRef = useRef<InputMode>("pointer");
+  const pickNowRef = useRef<(() => void) | null>(null);
   const changeInput = useCallback((event: Parameters<typeof nextInputMode>[1]) => {
     inputRef.current = nextInputMode(inputRef.current, event);
     setInput(inputRef.current);
@@ -147,7 +148,10 @@ export function SeatPicker({
       aria-label="Seat picker. Arrow keys move, Enter selects or zooms, V views a seat, Escape goes back."
       tabIndex={0}
       onPointerDown={(e) => {
+        const wasKeyboard = inputRef.current === "keyboard";
         changeInput("pointerdown");
+        // The click reads hover from the store: refresh it from the pixel under the cursor now.
+        if (wasKeyboard) pickNowRef.current?.();
         e.currentTarget.focus({ preventScroll: true });
       }}
       onPointerLeave={() => {
@@ -167,8 +171,9 @@ export function SeatPicker({
         <PickingLayer
           venue={venue}
           mode={pickMode}
+          pickNowRef={pickNowRef}
           onPick={(r) => {
-            if (!shouldApplyPick(inputRef.current)) return;
+            if (!shouldApplyPick(inputRef.current)) return false;
             const zoomed = store.getState().view.kind === "section";
             // A seat result in the overview is a stale in-flight result; sections are
             // valid in both views (zoomed: another section to switch to).

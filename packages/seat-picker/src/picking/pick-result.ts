@@ -14,3 +14,10 @@ export function resolveSeatModeMiss(currentSection: number, sectionId: number): 
   const result = resolvePickResult("section", sectionId);
   return result && result.index !== currentSection ? result : null;
 }
+
+/** Dedup test for picks; `undefined` means "nothing delivered yet" (or the cache was invalidated). */
+export function isSamePick(prev: PickResult | undefined, next: PickResult): boolean {
+  if (prev === undefined) return false;
+  if (prev === null || next === null) return prev === next;
+  return prev.kind === next.kind && prev.index === next.index;
+}
