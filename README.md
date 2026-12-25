@@ -81,15 +81,15 @@ Per frame at 1920x1080 on an RTX 5070, production build, vsync off (median):
 
 | Preset | View     | GPU ms | CPU ms | Draw calls | Triangles | Textures |
 | ------ | -------- | ------ | ------ | ---------- | --------- | -------- |
-| low    | overview | 0.25   | 0.3    | 142        | 294 k     | 3.5 MB   |
-| low    | section  | 0.23   | 0.2    | 55         | 212 k     | 3.5 MB   |
-| low    | seat     | 0.34   | 0.3    | 124        | 462 k     | 3.5 MB   |
-| medium | overview | 0.37   | 0.4    | 153        | 294 k     | 117 MB   |
-| medium | section  | 0.40   | 0.3    | 66         | 426 k     | 117 MB   |
-| medium | seat     | 0.48   | 0.3    | 136        | 582 k     | 117 MB   |
-| high   | overview | 0.45   | 0.4    | 157        | 294 k     | 164 MB   |
-| high   | section  | 0.50   | 0.3    | 70         | 426 k     | 164 MB   |
-| high   | seat     | 0.62   | 0.3    | 139        | 752 k     | 164 MB   |
+| low    | overview | 0.26   | 0.3    | 142        | 294 k     | 3.5 MB   |
+| low    | section  | 0.21   | 0.2    | 55         | 213 k     | 3.5 MB   |
+| low    | seat     | 0.35   | 0.2    | 124        | 464 k     | 3.5 MB   |
+| medium | overview | 0.38   | 0.4    | 153        | 294 k     | 101 MB   |
+| medium | section  | 0.41   | 0.3    | 66         | 428 k     | 117 MB   |
+| medium | seat     | 0.48   | 0.3    | 136        | 585 k     | 117 MB   |
+| high   | overview | 0.45   | 0.4    | 157        | 294 k     | 149 MB   |
+| high   | section  | 0.49   | 0.3    | 70         | 428 k     | 164 MB   |
+| high   | seat     | 0.62   | 0.3    | 139        | 756 k     | 164 MB   |
 
 An idle picker draws no frames. These numbers compare versions and presets; a fast GPU says little about a slow one, and no integrated GPU or phone was measured yet.
 

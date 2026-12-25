@@ -54,6 +54,10 @@ await page.addInitScript(() => {
 await page.goto(`${o.url}/?debug=1`);
 await page.waitForFunction(() => window.__seatly, undefined, { timeout: 60_000 });
 await page.locator(".seatly[data-ready=true][data-settled=true]").waitFor({ timeout: 60_000 });
+// CSS fades run on the real clock: start with the scene fully visible.
+await page.waitForFunction(
+  () => getComputedStyle(document.querySelector(".seatly-stage")).opacity === "1",
+);
 // A cursor for the viewer: screenshots do not include the system one.
 await page.evaluate(() => {
   const cursor = document.createElement("div");
