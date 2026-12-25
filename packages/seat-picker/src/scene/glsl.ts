@@ -89,14 +89,17 @@ vec3 stadiumLight(vec3 p, vec3 n, float ao) {
   // Lamps under the roof fall on the back rows, from above and slightly behind.
   float lamp = max(dot(n, normalize(vec3(0.0, 1.0, 0.0) + center * 0.35)), 0.0);
   float warm = under * lamp * smoothstep(uRoofShape.z - 28.0, uRoofShape.z - 6.0, p.y);
-  float sky = 0.55 + 0.45 * n.y;
+  // Chair backs face away from the bowl and see little of its light.
+  float sky = (0.55 + 0.45 * n.y) * mix(1.0, 0.62 + 0.38 * dot(n, center), 0.85 * bowl);
   // Light bounced off the grass onto the lowest rows and the undersides.
   float bounce = exp(-max(o, 0.0) * 0.045) * (0.55 - 0.45 * n.y);
   vec3 keyColor = mix(vec3(0.95, 1.0, 1.08), vec3(1.05, 1.0, 0.94), uInside);
-  return keyColor * key * reach * 2.3
+  // The rows around the eye fall into shade: they frame the view instead of competing with it.
+  float shade = mix(0.5, 1.0, smoothstep(1.0, 13.0, distance(p, uEye)));
+  return shade * (keyColor * key * reach * 2.3
     + vec3(1.0, 0.63, 0.4) * warm * mix(0.15, 0.95, uInside)
     + mix(vec3(0.30, 0.40, 0.58), vec3(0.20, 0.22, 0.30), uInside) * sky * ao * mix(0.95, 0.75, uInside)
-    + vec3(0.45, 0.6, 0.2) * bounce * 0.35 * ao;
+    + vec3(0.45, 0.6, 0.2) * bounce * 0.35 * ao);
 }
 
 /** Night grading of the stands seen from above: cool, dim toward the rim, silver at a graze. */
@@ -106,7 +109,10 @@ vec3 fromAbove(vec3 color, vec3 p, vec3 rake) {
   float o = bowlOffset(p.xz);
   float gray = dot(color, vec3(0.3, 0.5, 0.2));
   vec3 cool = mix(color, gray * vec3(0.92, 1.05, 1.16), 0.42);
-  cool *= mix(1.12, 0.60, smoothstep(uRoofShape.x + 4.0, uRoofShape.y - 1.0, o));
+  cool *= mix(1.24, 0.56, smoothstep(uRoofShape.x + 4.0, uRoofShape.y - 1.0, o));
+  // The roof edge lights the straight sides more than the corners.
+  vec2 q = max(abs(p.xz) - (uBowl.xy - uBowl.z), 0.0);
+  cool *= 1.0 - 0.34 * smoothstep(0.1, 0.9, 2.0 * min(q.x, q.y) / (q.x + q.y + 1.0));
   float graze = 1.0 - max(dot(rake, normalize(uEye - p)), 0.0);
   cool += vec3(0.62, 0.68, 0.76) * graze * graze * 0.52;
   return mix(color, cool, out0);

@@ -371,7 +371,7 @@ function Picker3D(props: InnerProps & { quality: QualityOption; onFailed: () => 
         seatDetails={detailSeat !== null}
         action={action}
         selected={selected}
-        hint={<Hint view={view} empty={selected.length === 0} />}
+        hint={<Hint venue={venue} view={view} empty={selected.length === 0} />}
         onSeeView={canSeeView ? act(() => dive(detailSeat)) : null}
         onBack={act(() => store.back())}
         onRemove={(i) => act(() => store.toggleSeat(i))()}

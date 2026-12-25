@@ -69,7 +69,7 @@ function facade(part: Part, shape: BowlShape, shared: SharedUniforms): void {
   }).join("\n  ")}
   vec3 shell = ${glslColor("#141217")} * (0.7 + 0.5 * (1.0 - h));
   color = shell + ${glslColor("#d9905f")} * floors * (1.0 - slat * 0.85) * 0.6;
-  color += ${glslColor("#c07a66")} * 0.10 * exp(-vWorld.y * 0.12);`,
+  color += ${glslColor("#c07a66")} * 0.10 * exp(-max(vWorld.y, 0.0) * 0.12);`,
     }),
   );
   // Ledges that carry the light bands: they give the wall its layered silhouette.
@@ -390,7 +390,7 @@ void main() {
   float shape = smoothstep(0.26 + px * 0.5, 0.26 - px * 0.5, max(inCell.x, inCell.y));
   float r = hash21(cell + vId * 7.31 + vN.xz * 13.0);
   float busy = hash11(vId * 1.7);
-  float chance = roofTop ? 0.11 : 0.16 + 0.26 * busy * busy;
+  float chance = roofTop ? 0.10 : 0.13 + 0.24 * busy * busy;
   float on = step(1.0 - chance, r);
   vec3 tint = mix(vec3(1.0, 0.76, 0.58), vec3(0.72, 0.80, 1.0), step(0.30, hash21(cell.yx + vId)));
   float light = on * shape * (0.7 + 1.9 * hash21(cell * 3.1 + vId));
@@ -398,7 +398,7 @@ void main() {
   light = mix(light, chance * 0.3, smoothstep(0.45, 1.1, px));
   ${fade}
   vec3 color = ${glslColor("#12121c")} * (roofTop ? 0.9 : 0.6);
-  color += ${glslColor("#7a5060")} * 0.05 * exp(-vWorld.y * 0.15);
+  color += ${glslColor("#7a5060")} * 0.05 * exp(-max(vWorld.y, 0.0) * 0.15);
   color += tint * light * (roofTop ? 0.8 : 1.0);
   color = mix(color, ${glslColor(NIGHT)} * 0.55, far);
   gl_FragColor = vec4(color, 1.0);
@@ -422,8 +422,8 @@ function sky(part: Part, shared: SharedUniforms): void {
       fragment: /* glsl */ `
   float h = normalize(vWorld).y;
   vec3 zenith = ${glslColor("#141a52")};
-  vec3 middle = ${glslColor("#3a3f94")};
-  vec3 low = ${glslColor("#a07a9c")};
+  vec3 middle = ${glslColor("#38479c")};
+  vec3 low = ${glslColor("#8f8aa6")};
   vec3 dusk = mix(low, middle, smoothstep(0.0, 0.30, h));
   dusk = mix(dusk, zenith, smoothstep(0.22, 0.75, h));
   float veil = noise2(vWorld.xz / (abs(vWorld.y) + 300.0) * 5.0);

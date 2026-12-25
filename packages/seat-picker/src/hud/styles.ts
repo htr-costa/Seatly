@@ -42,6 +42,7 @@ export const HUD_CSS = `
   background:
     radial-gradient(90% 34% at 0% 100%, rgba(5, 7, 13, 0.78), transparent 100%),
     radial-gradient(70% 30% at 100% 100%, rgba(5, 7, 13, 0.62), transparent 100%),
+    linear-gradient(to top, rgba(5, 7, 13, 0.6), transparent 24%),
     linear-gradient(to bottom, rgba(5, 7, 13, 0.62), transparent 17%);
 }
 .seatly-cut { position: absolute; inset: 0; pointer-events: none; background: #07090F; animation: seatly-cut 260ms ease-out both; }
@@ -124,6 +125,8 @@ export const HUD_CSS = `
   .seatly-brand { font-size: 21px; line-height: 24px; }
   .seatly-teams { font-size: 13px; gap: 6px; }
   .seatly-event p { font-size: 12px; line-height: 16px; }
+  .seatly-event p span { display: block; }
+  .seatly-event p .seatly-dot { display: none; }
   .seatly-bottom { left: 18px; right: 18px; bottom: 18px; flex-direction: column; align-items: stretch; gap: 10px; }
   .seatly-place { gap: 12px; }
   .seatly-number { font-size: 50px; line-height: 44px; }
@@ -131,6 +134,7 @@ export const HUD_CSS = `
   .seatly-place .seatly-link { grid-column: 1 / -1; justify-self: start; margin-bottom: -8px; }
   .seatly-actions { align-items: stretch; }
   .seatly-row { justify-content: space-between; }
+  .seatly-buy { flex: 1 0 auto; }
   .seatly-chips { justify-content: flex-start; }
   .seatly-chip { min-height: 36px; }
   .seatly-shade {

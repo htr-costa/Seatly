@@ -195,7 +195,7 @@ void main() {
   // Never smaller than a few pixels, so distant lamps do not flicker.
   float size = max(aLamp.w, -view.z * 0.006);
   vQuad = position.xy;
-  vPower = aPower * uRoof * mix(0.7, 1.0, uGlow) * mix(0.3, 1.0, smoothstep(35.0, 100.0, -view.z));
+  vPower = aPower * uRoof * mix(0.3, 1.0, uGlow) * mix(0.3, 1.0, smoothstep(35.0, 100.0, -view.z));
   view.xy += position.xy * size;
   gl_Position = projectionMatrix * view;
 }
@@ -238,11 +238,11 @@ function glowCurtain(part: Part, shape: BowlShape, shared: SharedUniforms): void
       haze: false,
       fragment: /* glsl */ `
   float y = (vUv.y - ${reach.toFixed(1)}) / ${reach.toFixed(1)};
-  float band = exp(-y * y * 30.0) * 1.7 + exp(-y * y * 5.0) * 0.42;
+  float band = exp(-y * y * 34.0) * 0.95 + exp(-y * y * 4.5) * 0.34;
   band *= smoothstep(1.0, 0.75, abs(y));
   float far = smoothstep(62.0, 125.0, distance(vWorld, uEye));
   float ripple = 0.86 + 0.14 * sin(vUv.x * 0.55);
-  color = vec3(1.0, 0.80, 0.66) * band * ripple * far * uRoof * uGlow;`,
+  color = vec3(1.0, 0.70, 0.50) * band * ripple * far * uRoof * uGlow;`,
       params: { transparent: true, depthWrite: false, blending: AdditiveBlending },
     }),
     4,
@@ -257,8 +257,8 @@ function scoreboards(
   event: EventInfo | undefined,
 ): void {
   const texture = part.own(scoreboardTexture(event, shape.config.name));
-  const width = 15;
-  const height = 5.6;
+  const width = 21;
+  const height = 7.8;
   const y = shape.roof.innerY - 0.8 - height;
   const faces = new MeshBuilder();
   const frame = new MeshBuilder();
@@ -283,7 +283,7 @@ function scoreboards(
     faces.triangle(i, j, k);
     faces.triangle(i, k, l);
     frame.box([x, y - 0.2, z], [width + 0.5, height + 0.4, 0.6], yaw);
-    for (const dz of [-5, 5]) frame.bar([x, y + height, z + dz], [x, y + height + 2, z + dz], 0.12);
+    for (const dz of [-7, 7]) frame.bar([x, y + height, z + dz], [x, y + height + 2, z + dz], 0.12);
   }
   part.add(
     frame.build(),

@@ -23,7 +23,7 @@ export const OVERVIEW_LIMITS = {
 } as const;
 export const SECTION_ZOOM = [0.3, 1.35] as const;
 /** How far below the middle of the section the camera aims, as a share of the view height. */
-const SECTION_DROP = 0.1;
+const SECTION_DROP = 0.07;
 export const SEAT_LIMITS = {
   yaw: 125 * DEG,
   pitch: [-55 * DEG, 48 * DEG],
@@ -104,11 +104,17 @@ export function sectionFrame(venue: Venue, sectionIndex: number) {
   }
   const tier = venue.config.tiers.find((t) => t.id === section.tierId)!;
   const halfRows = (section.rows.length - 1) / 2;
+  const first = section.rows[0]!.index;
   return {
     ...focus,
     halfWidth,
     halfDepth: halfRows * tier.rowDepth,
     halfRise: halfRows * tier.rowRise,
+    /** From the middle of these rows up to the middle of the whole stand. */
+    toMiddle: {
+      depth: ((tier.rowCount - 1) / 2 - first - halfRows) * tier.rowDepth,
+      rise: ((tier.rowCount - 1) / 2 - first - halfRows) * tier.rowRise,
+    },
   };
 }
 
@@ -130,7 +136,7 @@ export function sectionPose(
   const elevation = lerp(27, 9, height) * DEG;
   const tan = Math.tan((SECTION_FOV * DEG) / 2);
   // The view is as tall as this many meters; portrait screens must still fit the section.
-  const tallView = lerp(27, 46, height);
+  const tallView = lerp(27, 42, height);
   const distance = Math.max(tallView / 2 / tan, (frame.halfWidth * 1.25) / (tan * aspect));
   const d = distance * pan.zoom;
   const o = frame.outward;
@@ -141,10 +147,13 @@ export function sectionPose(
   const y = clamp(pan.y, -1, 1) * (reach + 0.1);
   // Aim below the middle: the boxes and the next ring belong in the picture, the sky does not.
   const drop = SECTION_DROP * tallView * clamp(pan.zoom, 0, 1);
+  // A section of a few rows is shown with the rest of its stand, until the user zooms in.
+  const wide = clamp((pan.zoom - SECTION_ZOOM[0]) / (1 - SECTION_ZOOM[0]), 0, 1);
+  const depth = frame.halfDepth * y + frame.toMiddle.depth * wide;
   const target: Vec3 = [
-    frame.center.x + right.x * x + o.x * frame.halfDepth * y,
-    frame.center.y - drop + frame.halfRise * y,
-    frame.center.z + right.z * x + o.z * frame.halfDepth * y,
+    frame.center.x + right.x * x + o.x * depth,
+    frame.center.y - drop + frame.halfRise * y + frame.toMiddle.rise * wide,
+    frame.center.z + right.z * x + o.z * depth,
   ];
   const horizontal = d * Math.cos(elevation);
   const position: Vec3 = [

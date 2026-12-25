@@ -246,7 +246,7 @@ function entranceWalls(part: Part, shape: BowlShape, shared: SharedUniforms, all
       fragment: /* glsl */ `
   vec3 base = ${glslColor("#6a4b41")} * (vNormal.y > 0.5 ? 1.5 : 1.0);
   // Light from the doorway washes the inner faces.
-  float wash = exp(-vUv.x * 0.8) * exp(-max(vUv.y - 1.6, 0.0) * 1.4);
+  float wash = exp(-max(vUv.x, 0.0) * 0.8) * exp(-max(vUv.y - 1.6, 0.0) * 1.4);
   color = base * (stadiumLight(vWorld, vNormal, 0.7) * 0.7 + vec3(1.0, 0.72, 0.5) * wash * 0.5 * uInside);`,
     }),
   );
@@ -429,6 +429,54 @@ function rails(part: Part, shape: BowlShape, shared: SharedUniforms): void {
   );
 }
 
+/** Fabric over the rows a section does not use, as clubs do behind their accessible areas. */
+function covers(part: Part, venue: Venue, shape: BowlShape, shared: SharedUniforms): void {
+  const look = shape.config.presentation;
+  const margin = STAIR_WIDTH / 2 + 0.12;
+  for (const { tier } of shape.rings) {
+    const b = new MeshBuilder();
+    const half = tier.rowDepth / 2;
+    for (const section of venue.config.sections) {
+      if (section.tierId !== tier.id || !section.rowRange) continue;
+      const used = [section.rowRange.from, Math.min(section.rowRange.to, tier.rowCount)] as const;
+      for (const [from, to] of [[0, used[0]] as const, [used[1], tier.rowCount] as const]) {
+        if (to <= from) continue;
+        const at = (row: number, shift: number) => rowOffset(tier, row) + shift;
+        const middle = at((from + to - 1) / 2, 0);
+        const start = shape.outline.arcLength(0, section.span.from, middle);
+        const arc = shape.outline.arcLength(section.span.from, section.span.to, middle);
+        const u0 = shape.outline.paramAtArc(start + margin, middle);
+        const u1 = shape.outline.paramAtArc(start + arc - margin, middle);
+        const samples = Array.from({ length: 5 }, (_, i) => u0 + ((u1 - u0) * i) / 4);
+        const low = rowHeight(tier, from);
+        const high = rowHeight(tier, to - 1);
+        b.sweep(shape.outline, samples, [
+          [at(from, -half + 0.05), low],
+          [at(from, -half + 0.05), low + 0.5],
+          [at(to - 1, half - 0.05), high + 0.5 + tier.rowRise],
+        ]);
+      }
+    }
+    if (b.triangleCount === 0) continue;
+    part.add(
+      b.build(),
+      sceneMaterial({
+        shared,
+        uniforms: { uCloth: { value: new Color(look?.seatColors[tier.id] ?? "#1f7f82") } },
+        header: /* glsl */ `uniform vec3 uCloth;`,
+        fragment: /* glsl */ `
+  // Panels sewn along the slope; the cloth sags a little between the ropes.
+  float seam = abs(fract(vUv.x / 1.6) - 0.5);
+  float rope = abs(fract(vUv.y / 2.2) - 0.5);
+  float stitched = smoothstep(0.47, 0.5, seam) + smoothstep(0.47, 0.5, rope);
+  vec3 cloth = uCloth * (0.70 + 0.16 * cos(rope * 6.2832) + 0.06 * noise2(vUv * 1.3));
+  color = cloth * (1.0 - 0.35 * min(stitched, 1.0)) * stadiumLight(vWorld, vNormal, 0.85);
+  color = fromAbove(color, vWorld, vNormal);`,
+      }),
+    );
+  }
+}
+
 /** Everything people sit in and walk on: terraces, stairs, entrances, boxes, ribbons, rails. */
 export function createStands(venue: Venue, shape: BowlShape, shared: SharedUniforms): Part {
   const part = new Part();
@@ -436,6 +484,7 @@ export function createStands(venue: Venue, shape: BowlShape, shared: SharedUnifo
   terraces(part, shape, shared, entrances);
   stairs(part, venue, shape, shared);
   entranceWalls(part, shape, shared, entrances);
+  covers(part, venue, shape, shared);
   gaps(part, shape, shared);
   ribbons(part, shape, shared);
   rails(part, shape, shared);

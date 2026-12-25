@@ -19,7 +19,9 @@ export function Header({ venueName, event }: { venueName: string; event?: EventI
             </span>
           </div>
           <p>
-            {event.dateLabel} · {event.competition}
+            <span>{event.dateLabel}</span>
+            <span className="seatly-dot"> · </span>
+            <span>{event.competition}</span>
           </p>
         </div>
       )}

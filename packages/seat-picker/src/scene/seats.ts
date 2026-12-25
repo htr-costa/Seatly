@@ -21,7 +21,7 @@ import { buildSeatGeometry, type SeatDetail } from "./seat-geometry";
 
 /** DESIGN.md tokens. */
 const FREE = "#34d399";
-const ACCESSIBLE = "#a855f7";
+const ACCESSIBLE = "#9d6bff";
 const SELECTED = "#3b82f6";
 const OUTLINE = "#e6f0ff";
 const DEFAULT_SEAT = "#1f7f82";
@@ -141,7 +141,7 @@ void main() {
   color *= mix(0.3, 1.0, smoothstep(0.28, 0.42, position.y));
 
   float form = 0.52 + 0.30 * ao + 0.22 * max(n.y, 0.0) + 0.10 * (seed - 0.5);
-  vec3 isFreeColor = mix(${glslColor(FREE)}, ${glslColor(ACCESSIBLE, 1.5)}, aState.y) * form * 1.5;
+  vec3 isFreeColor = mix(${glslColor(FREE)}, ${glslColor(ACCESSIBLE, 1.15)}, aState.y) * form * 1.5;
   float show = max(focus, hover);
   vec3 state = mix(color * mix(0.42, 0.8, hover * (1.0 - focus)), isFreeColor, isFree);
   color = mix(color, state, show);

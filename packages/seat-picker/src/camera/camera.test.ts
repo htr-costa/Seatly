@@ -108,6 +108,14 @@ describe("sectionPose", () => {
     });
   });
 
+  it("shows a section of a few rows with the rest of its stand, and itself up close", () => {
+    const pan = (zoom: number) => ({ x: 0, y: 0, zoom });
+    const pose = (id: string, zoom: number) => sectionPose(venue, shape, at(id), 16 / 9, pan(zoom));
+    expect(pose("A1", 1).position[1]).toBeCloseTo(pose("105", 1).position[1], 0);
+    const { center } = sectionFrame(venue, at("A1"));
+    const p = projectToScreen(pose("A1", 0.3), [center.x, center.y, center.z], 1600, 900)!;
+    expect(Math.abs(p.y - 450)).toBeLessThan(120);
+  });
   it("stays inside the bowl, below the roof", () => {
     venue.sections.forEach((s, index) => {
       const pose = sectionPose(venue, shape, index, 16 / 9, { x: 0, y: 0, zoom: 1 });

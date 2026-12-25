@@ -46,7 +46,9 @@ void main() {
   vec3 color = vec3(0.0);
   ${o.fragment}
   ${o.haze === false ? "" : "color = applyHaze(color, vWorld);"}
-  gl_FragColor = vec4(color, alpha);
+  // Multisampling evaluates thin edges a little outside the triangle, where a formula may blow
+  // up; one such sample would bloom into a flash.
+  gl_FragColor = vec4(clamp(color, 0.0, 12.0), alpha);
   ${OUTPUT}
 }
 `,
