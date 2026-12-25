@@ -21,3 +21,11 @@ export function isSamePick(prev: PickResult | undefined, next: PickResult): bool
   if (prev === null || next === null) return prev === next;
   return prev.kind === next.kind && prev.index === next.index;
 }
+
+/** What to remember after delivering a result: a rejected one (`false`) is forgotten so it is re-delivered. */
+export function recordedPick(
+  result: PickResult,
+  delivered: boolean | void,
+): PickResult | undefined {
+  return delivered === false ? undefined : result;
+}
