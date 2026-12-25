@@ -4,54 +4,59 @@ The intended visual language for Seatly v1. This is the target; read it before t
 
 ## Mood
 
-A stadium at night. The bowl is dark and quiet; warm floodlights pick out the pitch and the stands; seats that can be bought glow green. Premium and cinematic, never a generic template.
+A stadium on match night, filmed for television. The city around it is dark; the grass is the brightest thing in the picture, the stands are deep petrol blue, and warm floodlights hang in the air. The interface is a few lines of text over the scene, never a set of panels. Premium and cinematic, never a generic template.
+
+The journey is one continuous shot: the whole stadium, a section, a seat, and back.
 
 ## Color tokens
 
-| Token                      | Value     | Use                                   |
-| -------------------------- | --------- | ------------------------------------- |
-| `--bg-night`               | `#0B0F1A` | Page and canvas background            |
-| `--surface-1`              | `#121826` | Panels, cards                         |
-| `--surface-2`              | `#1B2335` | Raised surfaces, inputs               |
-| `--border`                 | `#2A3550` | Dividers and outlines                 |
-| `--text-primary`           | `#F2EEE6` | Body text (warm white)                |
-| `--text-secondary`         | `#A9B1C3` | Secondary text                        |
-| `--accent-floodlight`      | `#FFC857` | Primary accent, focus, call to action |
-| `--accent-floodlight-glow` | `#FFB347` | Light glow, highlights                |
-| `--seat-available`         | `#34D399` | Available seat                        |
-| `--seat-hover`             | `#A7F3D0` | Hovered available seat                |
-| `--seat-selected`          | `#3B82F6` | Selected seat (blue)                  |
-| `--seat-accessible`        | `#A855F7` | Available accessible seat (purple)    |
-| `--seat-outline`           | `#E6F0FF` | Outline of selected seats             |
-| `--seat-unavailable`       | `#6B7280` | Sold or unavailable seat              |
-| `--danger`                 | `#F87171` | Errors, checkout conflict             |
+| Token                 | Value     | Use                                         |
+| --------------------- | --------- | ------------------------------------------- |
+| `--bg-night`          | `#07090F` | Page and canvas background                  |
+| `--surface-1`         | `#121826` | Panels, dialogs                             |
+| `--surface-2`         | `#1B2335` | Hovered rows, inputs                        |
+| `--border`            | `#2A3550` | Dividers and outlines                       |
+| `--text-primary`      | `#F2EEE6` | Text (warm white)                           |
+| `--text-secondary`    | `#C3C8D4` | Secondary text over the scene               |
+| `--text-muted`        | `#A9B1C3` | Secondary text on panels                    |
+| `--accent-floodlight` | `#FFC857` | Call to action, focus, hovered links        |
+| `--on-accent`         | `#14100A` | Text on the accent                          |
+| `--seat-available`    | `#34D399` | Free seat of the pointed or open section    |
+| `--seat-accessible`   | `#9D6BFF` | Free accessible seat (`#B08CFF` in legends) |
+| `--seat-selected`     | `#3B82F6` | Selected seat (blue)                        |
+| `--seat-outline`      | `#E6F0FF` | Shell around selected seats                 |
 
-Text on `--bg-night` and `--surface-1` must reach at least 4.5:1 contrast (`--text-primary` and `--text-secondary` do). Every seat color reaches at least 3:1 against `--bg-night` and `--surface-1` Measured against `--bg-night` and `--surface-1`: `--seat-available` 9.95:1 and 9.22:1, `--seat-selected` 5.20:1 and 4.82:1, `--seat-accessible` 4.84:1 and 4.48:1, `--seat-outline` 16.65:1 and 15.43:1, `--seat-unavailable` 3.96:1 and 3.67:1.
+Colors of the venue are data, not tokens: seat colors per tier, the ivory of the name in the chairs, team colors, boards.
+
+Contrast against `--bg-night`: `--text-primary` 17.2:1, `--text-secondary` 11.9:1, `--text-muted` 9.3:1, `--seat-available` 10.4:1, `--seat-accessible` 5.7:1, `--seat-selected` 5.4:1. `--on-accent` on `--accent-floodlight` is 12.3:1. Text over the scene sits on a dark gradient at the edges of the canvas and has a soft shadow.
 
 ## Seat states
 
-State is never conveyed by color alone, so the picker works for color-blind users:
+In the overview, chairs wear the colors of the stadium; availability appears only where the user looks: in the section under the pointer and in the open section. State is never conveyed by color alone.
 
-- Unavailable: dim gray (`--seat-unavailable`), squatter than the others (height scaled to 0.6), no outline ring, and not interactive. It also applies to unavailable accessible seats.
-- Selected: blue fill (`--seat-selected`), scaled up 1.15x and wrapped in a near-white outline (`--seat-outline`, about 1.3x); the seat details panel names it.
-- Accessible (available): purple fill (`--seat-accessible`); the section label and the details panel also say it is accessible.
-- Available: green fill (`--seat-available`), full brightness.
-- Hovered: lighter green (`--seat-hover`) plus a visible outline ring.
+| State               | Color                                 | Second cue                                                              |
+| ------------------- | ------------------------------------- | ----------------------------------------------------------------------- |
+| Free, in focus      | `--seat-available`, bright            | Full height; legend "Choose a free seat"; tag with row, seat and price  |
+| Accessible, free    | `--seat-accessible`                   | The section name and the tag say "Accessible"                           |
+| Taken, in focus     | The chair's own color, darkened       | Folded down to 70% of its height; the tag says so; no action            |
+| Selected            | `--seat-selected`                     | 12% larger inside a near-white shell; a chip with section, row and seat |
+| Hovered             | Keeps its color                       | Floating tag above it, pointer cursor, live region text                 |
+| Outside the section | Stadium color, ivory in the name rows | The rest of the picture stays readable as a building                    |
 
-Precedence when states overlap: unavailable, then selected, then accessible, then available. Color is always paired with a second cue (scale, height, outline or text), never alone.
+Precedence: taken, then selected, then accessible, then free.
 
 ## Typography
 
-Display: a geometric sans for headings (for example Sora); body: a neutral sans (for example Inter); numbers (prices, seat labels) use tabular figures.
+Display: Barlow Condensed (600 and 700, uppercase, slightly tracked) for the venue name, section numbers, tags, the buy button and every sign inside the stadium. Body: Inter Variable. Numbers use tabular figures. Both fonts are licensed under the SIL Open Font License 1.1 and are bundled by the demo shop from the `@fontsource` packages; an embedding page can override them with `--seatly-font-display` and `--seatly-font-body`, and the picker falls back to condensed system fonts.
 
-| Token        | Size | Line height | Weight |
-| ------------ | ---- | ----------- | ------ |
-| `--text-xs`  | 12px | 16px        | 400    |
-| `--text-sm`  | 14px | 20px        | 400    |
-| `--text-md`  | 16px | 24px        | 400    |
-| `--text-lg`  | 20px | 28px        | 600    |
-| `--text-xl`  | 28px | 36px        | 600    |
-| `--text-2xl` | 40px | 48px        | 700    |
+| Use            | Size and line height          |
+| -------------- | ----------------------------- |
+| Section number | 62/54px, 50/44px when narrow  |
+| Tag number     | 34/34px, 25/26px for a seat   |
+| Venue name     | 25/28px, 21/24px when narrow  |
+| Titles, button | 18/22px                       |
+| Body           | 14/20px                       |
+| Secondary      | 13/18px, never less than 12px |
 
 ## Spacing and shape
 
@@ -59,43 +64,53 @@ Spacing uses a 4px base: `4, 8, 12, 16, 24, 32, 48, 64` (`--space-1` to `--space
 
 ## HUD
 
-DOM overlays on top of the canvas, built as translucent dark glass panels (`rgba(18, 24, 38, 0.78)`, blur 8px, 1px `--border`, 12px radius). They only capture pointer events inside their own boxes, so the rest of the canvas stays interactive, and a click on them never counts as a canvas background click.
+DOM over the canvas, with no boxes behind it. Sizes follow the picker's own width through container queries, because an embedded picker can be small on a large screen.
 
-- `SummaryBar`: fixed at the bottom, 16px from the edges. Shows "N seats · $total" with tabular figures, or "No seats selected", and a "Continue" button (`--accent-floodlight` fill, dark text, disabled without seats).
-- `BackButton`: "All sections", top left, `--surface-2` fill; only shown while zoomed into a section. Returns to the overview and keeps the selection.
-- `Notice`: top center live region (`role="status"`) with "You can select up to 8 seats."; hides after about 4 seconds or through its dismiss button.
-- Buttons are real `<button>` elements, at least 44x44px, with the 2px `--accent-floodlight` focus ring.
+- Top left: venue name. Top right: teams with a bar of their color, date and competition.
+- Bottom left: the way back ("All sections", "Section 311"), the section number, the stand and tier, free seats and lowest price. In a seat: row and seat.
+- Bottom right: a one-line hint, the section list and the yellow buy button with the price. Selected seats are chips above it; a chip removes its seat.
+- The tag floats over the hovered section (number, stand, free seats, price) or seat (price, row, seat).
+- The section list is a panel on the right, or a bottom sheet when narrow. It is the way to open a section without aiming.
+- `Notice`: top center live region for "You can select up to 8 seats.".
+- Only controls capture the pointer; everything else lets it through to the canvas.
+- Buttons that disappear hand the focus back to the picker.
 
-## Scene lighting
+## Scene
 
-Tokens used by `NightLighting` in `packages/seat-picker`.
-
-| Token                | Value                                           | Use                                                                                                          |
-| -------------------- | ----------------------------------------------- | ------------------------------------------------------------------------------------------------------------ |
-| Floodlight color     | `#FFF1DC`                                       | Four near-neutral warm spot lights at the pylons (lamp panels keep the warm glow), aimed at the pitch center |
-| Floodlight intensity | 30000 cd, decay 2, angle 0.75 rad, penumbra 0.9 | Lights pitch and stands without washing out seats                                                            |
-| Ambient              | `#7C89B0` at 0.3                                | Low cool fill so the bowl stays dark                                                                         |
-| Bloom threshold      | 1.5 (luminance), smoothing 0.2                  | Only the emissive lamp panels (emissive intensity 4) glow; spot-lit seats peak above 1 and must not bloom    |
-| Tone mapping         | ACES filmic in every preset                     | `low` uses the renderer default; `high` and `medium` add a last ToneMapping effect, so grading is identical  |
-
-Quality presets (`?quality=`): `high` bloom 1.1, DPR up to 2; `medium` bloom 0.7, DPR up to 2; `low` no postprocessing, DPR 1. Presets differ only in DPR and bloom, never in color grading. Shadows are off in every preset. DPR never exceeds 2.
-
-The initial camera looks at the pitch center from 45 degrees above the horizon so both tiers show on every side. It never goes below the horizon (max polar angle just under 90 degrees).
+- Light is a function of position (ADR 0005): cool from above, warm inside the bowl. The rows closest to the eye fall into shade, so they frame the view.
+- From above: rows close up into bands, so the name reads as letters. Corners and the rim are darker than the straight sides.
+- Inside: warm haze thickens with distance and height. The sky goes from pale violet at the roof line to deep blue.
+- The roof is visible only from below; it never hides the stands in the overview.
+- Rows a section does not use are covered with fabric in the seat color.
+- The LED ribbon runs for a few seconds after an interaction and then rests.
+- Bloom belongs to lamps, signs and lit edges. Seats and grass stay below its threshold (1.05).
+- All presets share the ACES curve and the colors. They differ in resolution, effects and chair detail (ADR 0007).
 
 ## Camera motion
 
-- Motion is smooth and eased; never snap. Zoom between overview, section and seat view takes 600-900ms with ease-in-out.
-- The camera always keeps the pitch or court in view in overview and section views.
-- Hover feedback is immediate (under 100ms); camera moves only on explicit action (click or tap).
-- The view-from-seat camera sits at seat eye height, looking at the center of play.
-- Camera cannot go through geometry or below the stands.
-- Respect `prefers-reduced-motion`: replace camera flights with short cross-fades.
-- Touch: tap to highlight, tap again to zoom.
+- Flights take 1.15 to 1.6 seconds, eased at both ends, with light motion blur. The subject stays in the picture.
+- The camera never crosses a stand, a wall or the roof.
+- Overview: drag turns around the stadium, the wheel or a pinch zooms. Section: drag pans, zoom goes down to single rows. Seat: drag looks around, zoom narrows the view.
+- The seat camera sits 1.2 m above the row and looks toward the center spot.
+- Hover feedback is immediate; the camera moves only on an explicit action.
+- `prefers-reduced-motion`: cuts with a short fade, no flights.
+
+## Input
+
+| Action              | Mouse               | Touch                        | Keyboard          |
+| ------------------- | ------------------- | ---------------------------- | ----------------- |
+| Point at a section  | Hover               | (the tap opens it)           | Arrow keys        |
+| Open a section      | Click               | Tap                          | Enter or Space    |
+| Select and sit      | Click a free seat   | Tap the seat, "See the view" | Enter or V        |
+| Select without view | Shift and click     | Tap                          | Space             |
+| Look around, move   | Drag                | Drag                         | Arrow keys (seat) |
+| Zoom                | Wheel               | Pinch                        | + and -           |
+| Go back             | Link, or empty area | Link                         | Escape            |
 
 ## Accessibility
 
 - Everything interactive is reachable by keyboard with a visible focus ring (2px `--accent-floodlight`, 2px offset).
-- Keyboard: Tab moves between controls; arrow keys move between sections and seats; Enter selects or zooms in; Escape zooms out or closes.
-- Without WebGL, show a 2D list of sections with availability and prices.
+- Keyboard: Tab moves between the picker and its controls; inside the picker, see the table above.
+- Without WebGL, or when the context is lost for good, a list of sections and seats offers the same choices and keeps the selection.
 - Seat and section changes are announced to screen readers through live regions.
 - Minimum touch target 44x44px for controls.

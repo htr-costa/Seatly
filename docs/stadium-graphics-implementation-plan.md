@@ -1,5 +1,7 @@
 # Seatly | Cinematic stadium graphics implementation plan
 
+> Kept for its baseline measurements. The scene that was built is described in ADR 0005, 0006 and 0007 and in `DESIGN.md`; where they differ, they win.
+
 **Status** — Proposed for implementation. No graphics changes have been shipped as part of this plan.  
 **Scope** — Aurora Park, the embeddable seat picker, and the stadium demo.  
 **Primary goal** — Make the stadium feel like a real venue on match night while keeping ticket selection responsive on everyday phones and laptops.

@@ -2,7 +2,7 @@
 
 ## Status
 
-Accepted
+Accepted. drei and the single `InstancedMesh` are replaced by ADR 0005.
 
 ## Context
 

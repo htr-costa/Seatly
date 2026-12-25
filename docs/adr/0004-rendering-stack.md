@@ -2,7 +2,7 @@
 
 ## Status
 
-Accepted
+Accepted. ADR 0005 removes `@react-three/drei` and `@react-three/postprocessing`; ADR 0007 replaces the addendum.
 
 ## Context
 

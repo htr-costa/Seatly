@@ -18,6 +18,7 @@ ADR 0002 says a venue is plain data validated by `venue-core`. We need a concret
 - Seat ids are `<sectionId>-R<row>-S<number>`, both numbers 1-based. Row numbers are absolute, so a section with a `rowRange` starting at 2 begins at `R3`.
 - Any row that fits zero seats makes `generateVenue` throw `VenueGenerationError` naming the section. Use `rowRange` to leave such rows out.
 - The seat buffers index zones with a `Uint8Array` and sections with a `Uint16Array`, so `parseVenueConfig` rejects more than 256 zones or 65535 sections.
+- Optional fields describe how the venue looks: `sections[].label` and `stand` (texts), `sections[].opening` (an entrance: a gap in the seats of some rows) and `presentation` (seat colors per tier, the name written in the chairs, the tier with hospitality boxes under it).
 - Known limitation: a section cannot cross the origin (`u = 0`). Such a span (`from > to` or `to > 1`) is rejected with a clear error. A section there must be split in two.
 
 ## Consequences
