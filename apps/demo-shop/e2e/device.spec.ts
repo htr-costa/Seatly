@@ -117,9 +117,15 @@ test.describe("without WebGL", () => {
     await expect(count(page)).toHaveText("8");
     await expect(page.getByRole("status")).toContainText("You can select up to 8 seats.");
 
-    // Back keeps the selection; Continue reports it.
+    // Back keeps the selection and returns to the section it came from; Continue reports it.
     await page.getByRole("button", { name: "All sections" }).first().click();
     await expect(page.locator("[data-view='overview']")).toBeVisible();
+    await expect(sections.first()).toBeFocused();
+    // A section far down the list opens at its top, with the heading in focus.
+    await sections.last().click();
+    await expect(page.getByRole("heading", { level: 2 })).toBeFocused();
+    await expect(page.getByRole("button", { name: "All sections" })).toBeInViewport();
+    await page.getByRole("button", { name: "All sections" }).click();
     await page.getByRole("button", { name: "Continue" }).click();
     await expect(page.getByTestId("continued-seats")).not.toHaveText("none");
   });
@@ -141,6 +147,29 @@ test("a WebGL context that is lost for good falls back to the list with the sele
   await expect(page.locator("[data-fallback='list']")).toBeVisible({ timeout: 15_000 });
   await expect(count(page)).toHaveText("1");
   await expect(page.getByText(/^1 seat · \$60$/)).toBeVisible();
+});
+
+test("a WebGL context that comes back draws the scene again without any input", async ({
+  page,
+}) => {
+  await open(page);
+  await openSection(page, "311");
+  // Let the ribbon rest, so only the restored context can ask for a frame.
+  await page.waitForTimeout(8500);
+  const canvas = page.locator(".seatly canvas");
+  const before = await canvas.screenshot();
+  await page.evaluate(async () => {
+    const gl = document.querySelector("canvas")!.getContext("webgl2")!;
+    const lost = gl.getExtension("WEBGL_lose_context")!;
+    lost.loseContext();
+    await new Promise((r) => setTimeout(r, 500));
+    lost.restoreContext();
+  });
+  await page.waitForTimeout(1500);
+  const after = await canvas.screenshot();
+  // A blank canvas compresses to almost nothing.
+  expect(after.length).toBeGreaterThan(before.length * 0.8);
+  await expect(page.locator("[data-fallback='list']")).toHaveCount(0);
 });
 
 test.describe("phone", () => {
@@ -188,6 +217,8 @@ test.describe("phone", () => {
       if (step === "seat") {
         await page.evaluate(() => window.__seatly!.showSeat("311-R25-S8"));
         await settled(page);
+        await page.getByRole("button", { name: /^Select this seat/ }).tap();
+        await expect(page.locator(".seatly-chip")).toHaveCount(1);
       }
       expect(await page.evaluate(() => document.documentElement.scrollWidth)).toBe(390);
       for (const b of await page.locator(".seatly button:visible").all()) {

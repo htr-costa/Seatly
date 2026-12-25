@@ -49,7 +49,9 @@ export type SeatPickerHandle = {
 } & Pick<StadiumControls, "setTimeScale" | "getPose" | "look" | "zoom">;
 
 export type SeatPickerProps = {
+  /** Another venue starts the picker over, without a selection. */
   venue: Venue;
+  /** One byte per seat of the venue; 0 is taken. */
   availability: Uint8Array;
   /** Match shown in the header, on the scoreboard and in the summary. */
   event?: EventInfo;
@@ -95,19 +97,27 @@ function useQuality(option: QualityOption) {
   return { preset: option === "auto" ? measured : option, onFrame };
 }
 
+let nextStoreId = 0;
+
 export function SeatPicker(props: SeatPickerProps) {
-  const { venue, availability, event, quality = "auto", initialSelection } = props;
+  const { venue, availability, quality = "auto", initialSelection } = props;
   const latest = useRef(props);
   latest.current = props;
 
-  const store = useMemo(
-    () =>
-      createInteractionStore({
+  // Hosts often write the event inline; only another match may rebuild the scene.
+  const eventKey = JSON.stringify(props.event);
+  const event = useMemo(() => props.event, [eventKey]);
+
+  const { store, id } = useMemo(
+    () => ({
+      id: nextStoreId++,
+      store: createInteractionStore({
         availability,
         initialSelection: selectionFromIds(venue, initialSelection),
         onSelectionChange: (selected) =>
           latest.current.onSelectionChange?.(toPickedSeats(venue, selected)),
       }),
+    }),
     // The store is created once per venue; availability changes go through setAvailability.
     [venue],
   );
@@ -120,6 +130,8 @@ export function SeatPicker(props: SeatPickerProps) {
   if (webgl === null) return <div style={{ width: "100%", height: "100%" }} />;
   return webgl ? (
     <Picker3D
+      // Another venue starts over: nothing of the old one may be left in the interface.
+      key={id}
       {...props}
       quality={quality}
       event={event}
@@ -164,6 +176,7 @@ function Picker3D(props: InnerProps & { quality: QualityOption; onFailed: () => 
   const rootRef = useRef<HTMLDivElement>(null);
   const tagRef = useRef<HTMLDivElement>(null);
   const controlsRef = useRef<StadiumControls>(null);
+  const listButtonRef = useRef<HTMLButtonElement>(null);
   const inputRef = useRef<InputMode>("pointer");
   const [input, setInput] = useState<InputMode>("pointer");
   const [ready, setReady] = useState(false);
@@ -182,10 +195,9 @@ function Picker3D(props: InnerProps & { quality: QualityOption; onFailed: () => 
     observer.observe(el);
     return () => observer.disconnect();
   }, []);
-  const settings = useMemo(
-    () => getQualitySettings(preset, window.devicePixelRatio, box?.width, box?.height),
-    [preset, box],
-  );
+  // Most resizes change no setting; the same object then spares the effects a rebuild.
+  const wanted = getQualitySettings(preset, window.devicePixelRatio, box?.width, box?.height);
+  const settings = useMemo(() => wanted, [JSON.stringify(wanted)]);
   useEffect(() => latest.current.onQualityChange?.(preset), [preset]);
 
   const view = useInteraction(store, (s) => s.view);
@@ -193,7 +205,12 @@ function Picker3D(props: InnerProps & { quality: QualityOption; onFailed: () => 
   const hoveredSeat = useInteraction(store, (s) => s.hoveredSeat);
   const selected = useInteraction(store, (s) => s.selected);
   const notice = useInteraction(store, (s) => s.notice);
-  const dismissNotice = useCallback(() => store.dismissNotice(), [store]);
+  const dismissNotice = useCallback(() => {
+    // The notice may leave while its button has the focus.
+    const focused = document.activeElement?.closest(".seatly-notice") != null;
+    store.dismissNotice();
+    if (focused) rootRef.current?.focus({ preventScroll: true });
+  }, [store]);
 
   const changeInput = useCallback((e: Parameters<typeof nextInputMode>[1]) => {
     inputRef.current = nextInputMode(inputRef.current, e);
@@ -375,15 +392,14 @@ function Picker3D(props: InnerProps & { quality: QualityOption; onFailed: () => 
         onSeeView={canSeeView ? act(() => dive(detailSeat)) : null}
         onBack={act(() => store.back())}
         onRemove={(i) => act(() => store.toggleSeat(i))()}
-        onOpenList={view.kind === "seat" || listOpen ? null : () => setListOpen(true)}
+        onOpenList={view.kind === "seat" ? null : () => setListOpen(true)}
+        listOpen={listOpen}
+        listButtonRef={listButtonRef}
         onAction={() => {
           // Buying keeps the focus on its button, where a dialog of the shop returns it.
           if (action?.kind === "buy") props.onContinue?.(toPickedSeats(venue, selected));
-          else if (action?.kind === "select" && view.kind === "seat") {
-            store.toggleSeat(view.seatIndex);
-          } else if (action?.kind === "enter" && lastSection !== null) {
-            act(() => enterSection(lastSection))();
-          }
+          else if (action?.kind === "select") store.toggleSeat(action.seatIndex);
+          else if (action?.kind === "enter") act(() => enterSection(action.sectionIndex))();
         }}
       />
       <Notice text={notice === "limit" ? limitNotice : null} onDismiss={dismissNotice} />
@@ -404,13 +420,16 @@ function Picker3D(props: InnerProps & { quality: QualityOption; onFailed: () => 
           onFocusSection={(i) => {
             if (store.getState().view.kind === "overview") store.hoverSection(i);
           }}
-          onChoose={(i) => {
-            setListOpen(false);
-            enterSection(i);
-          }}
+          onChoose={(i) =>
+            act(() => {
+              setListOpen(false);
+              enterSection(i);
+            })()
+          }
           onClose={() => {
             store.hoverSection(null);
             setListOpen(false);
+            listButtonRef.current?.focus();
           }}
         />
       )}

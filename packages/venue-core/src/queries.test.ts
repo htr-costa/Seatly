@@ -16,6 +16,14 @@ function firstSeatOf(sectionId: string): number {
   return venue.sections.find((s) => s.id === sectionId)!.seatStart;
 }
 
+describe("availability", () => {
+  it("counts every byte but 0 as free, as the picker does", () => {
+    const venue = generateVenue(auroraPark);
+    const free = new Uint8Array(venue.seatCount).fill(255);
+    expect(getSectionSummary(venue, free, 0).freeCount).toBe(venue.sections[0]!.seatCount);
+  });
+});
+
 describe("getSeatInfo", () => {
   it("round-trips ids", () => {
     for (let i = 0; i < venue.seatCount; i++) {

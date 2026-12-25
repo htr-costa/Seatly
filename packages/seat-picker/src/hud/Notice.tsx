@@ -14,18 +14,7 @@ export function Notice({ text, onDismiss }: { text: string | null; onDismiss: ()
   }, [text, onDismiss]);
 
   return (
-    <div
-      role="status"
-      style={{
-        position: "absolute",
-        top: 16,
-        left: "50%",
-        transform: "translateX(-50%)",
-        zIndex: 10,
-        pointerEvents: "none",
-        maxWidth: "calc(100% - 32px)",
-      }}
-    >
+    <div role="status" className="seatly-notice">
       {text !== null && (
         <div
           style={{

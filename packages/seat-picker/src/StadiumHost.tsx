@@ -151,12 +151,13 @@ export function StadiumHost(props: StadiumHostProps) {
       sceneRef.current = built;
       scene.add(stadium.group);
 
-      let last: View = { kind: "overview" };
+      let last: View | null = null;
       let selected: readonly number[] = [];
       const sync = () => {
         const s = store.getState();
         if (s.view !== last) {
-          const animate = !latest.current.reducedMotion;
+          // The first view is where the camera starts, not a place to fly to.
+          const animate = last !== null && !latest.current.reducedMotion;
           director.setView(s.view, animate);
           unsettle();
           last = s.view;
@@ -232,6 +233,8 @@ export function StadiumHost(props: StadiumHostProps) {
       invalidate();
     };
     let lastMove: { x: number; y: number } | null = null;
+    // three.js rebuilds its state on its own, but nobody else asks for the first frame.
+    el.addEventListener("webglcontextrestored", wake);
     const detach = attachPointerInput(el, {
       onHover(x, y, type) {
         if (type === "touch") return;
@@ -253,7 +256,8 @@ export function StadiumHost(props: StadiumHostProps) {
         if (!pointerOwnsHover(latest.current.inputRef.current)) return;
         applyHover(null);
       },
-      onDrag(dx, dy) {
+      onDrag(dx, dy, at, type) {
+        if (type !== "touch") pointer.current = at;
         sceneRef.current?.director.drag(dx, dy, sizeRef.current.height);
         unsettle();
         if (pointerOwnsHover(latest.current.inputRef.current)) applyHover(null);
@@ -291,6 +295,7 @@ export function StadiumHost(props: StadiumHostProps) {
     };
     return () => {
       detach();
+      el.removeEventListener("webglcontextrestored", wake);
       props.controlsRef.current = null;
     };
   }, [gl, store, invalidate]);

@@ -69,11 +69,12 @@ describe("VenuePicker seats", () => {
     const inward = [seatPoint(i - 1, 0)[0] - x, seatPoint(i - 1, 0)[2] - z] as const;
     const ray = rayTo(pose, [x - (inward[0] / 0.5) * 0.4, y, z - (inward[1] / 0.5) * 0.4]);
     expect(yaw).toBeDefined();
-    expect(picker.seat(ray, index)).not.toEqual({ kind: "seat", index: i });
+    // The mouse is told it is still in the section, but on no seat.
+    expect(picker.seat(ray, index)).toEqual({ kind: "section", index });
     expect(picker.seat(ray, index, true)).toEqual({ kind: "seat", index: i });
   });
 
-  it("reports another section to switch to, and nothing for the current one or the sky", () => {
+  it("reports another section to switch to, and nothing in the sky", () => {
     const index = at("318");
     const pose = sectionPose(venue, shape, index, W / H, { x: 0, y: 0, zoom: 1 });
     const other = venue.sections[at("317")]!;

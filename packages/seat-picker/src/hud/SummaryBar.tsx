@@ -39,7 +39,7 @@ export function SummaryBar({
         style={{
           ...buttonBase,
           background: "#FFC857",
-          color: "#0B0F1A",
+          color: "#14100A",
           border: "none",
           fontWeight: 600,
         }}

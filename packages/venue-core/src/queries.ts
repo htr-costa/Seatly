@@ -87,7 +87,7 @@ export function getSectionSummary(
   const zone = venue.config.zones.find((z) => z.id === section.zoneId)!;
   let freeCount = 0;
   for (let i = section.seatStart; i < section.seatStart + section.seatCount; i++) {
-    if (availability[i] === 1) freeCount++;
+    if (availability[i] !== 0) freeCount++;
   }
   return {
     index: sectionIndex,

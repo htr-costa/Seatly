@@ -181,11 +181,48 @@ export function KeyboardLayer(props: KeyboardLayerProps) {
 
     const onKeyDown = (e: KeyboardEvent) => {
       if (e.altKey || e.ctrlKey || e.metaKey) return;
-      const onButton = e.target !== container && (e.target as HTMLElement).closest("button");
+      const target = e.target as HTMLElement;
+      // An open list handles its own keys.
+      if (target.closest("[role='dialog']")) return;
+      const activation = e.key === "Enter" || e.key === " ";
       // The button's own activation wins.
-      if (onButton && (e.key === "Enter" || e.key === " ")) return;
-      if (press(e.key)) e.preventDefault();
+      if (activation && target !== container && target.closest("button")) return;
+      // Holding the key that opened a section must not pick a seat in it.
+      if (e.repeat && (activation || e.key === "v" || e.key === "V")) {
+        e.preventDefault();
+        return;
+      }
+      const { view } = store.getState();
+      if (!press(e.key)) return;
+      e.preventDefault();
+      // The control in focus may belong to the view that was left.
+      if (store.getState().view !== view) container.focus({ preventScroll: true });
     };
+    // Changes made with a pointer, the list or the footer are announced, too. The keys above say
+    // more, after the change, and replace these texts.
+    let last = store.getState();
+    const unsubscribe = store.subscribe(() => {
+      const previous = last;
+      last = store.getState();
+      const { view, selected } = last;
+      if (view !== previous.view) {
+        if (view.kind === "overview") setMessage("All sections");
+        else if (view.kind === "seat")
+          setMessage(`View from seat. ${describeSeat(view.seatIndex)}`);
+        else {
+          setMessage(
+            announceSection(
+              getSectionSummary(venue, latest.current.getAvailability(), view.sectionIndex),
+            ),
+          );
+        }
+      } else if (selected !== previous.selected) {
+        const changed =
+          selected.find((i) => !previous.selected.includes(i)) ??
+          previous.selected.find((i) => !selected.includes(i));
+        if (changed !== undefined) setMessage(describeSeat(changed));
+      }
+    });
     const onFocusOut = (e: FocusEvent) => {
       if (e.relatedTarget instanceof Node && container.contains(e.relatedTarget)) return;
       store.hoverSection(null);
@@ -208,6 +245,7 @@ export function KeyboardLayer(props: KeyboardLayerProps) {
     container.addEventListener("focusout", onFocusOut);
     container.addEventListener("pointermove", onPointerMove, { passive: true });
     return () => {
+      unsubscribe();
       container.removeEventListener("keydown", onKeyDown);
       container.removeEventListener("focusout", onFocusOut);
       container.removeEventListener("pointermove", onPointerMove);

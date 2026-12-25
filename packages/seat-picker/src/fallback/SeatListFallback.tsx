@@ -1,7 +1,7 @@
 "use client";
 
 import type { Venue } from "@seatly/venue-core";
-import { useMemo } from "react";
+import { useEffect, useMemo, useRef } from "react";
 import { formatPrice } from "../hud/format";
 import { buttonBase, glass } from "../hud/styles";
 import type { InteractionStore } from "../interaction/store";
@@ -30,8 +30,24 @@ export function SeatListFallback({
     [venue, availability, sectionIndex],
   );
 
+  // Changing between the lists replaces what was clicked: start at the top of the new one.
+  const boxRef = useRef<HTMLDivElement>(null);
+  const shown = useRef(sectionIndex);
+  useEffect(() => {
+    const previous = shown.current;
+    shown.current = sectionIndex;
+    if (previous === sectionIndex) return;
+    if (sectionIndex >= 0) {
+      boxRef.current!.scrollTop = 0;
+      boxRef.current!.querySelector("h2")?.focus({ preventScroll: true });
+    } else {
+      boxRef.current!.querySelector<HTMLElement>(`[data-section="${previous}"]`)?.focus();
+    }
+  }, [sectionIndex]);
+
   return (
     <div
+      ref={boxRef}
       data-fallback="list"
       data-view={view.kind}
       style={{
@@ -40,7 +56,7 @@ export function SeatListFallback({
         overflowY: "auto",
         padding: "16px 16px 88px",
         color: "#F2EEE6",
-        background: "#0B0F1A",
+        background: "#07090F",
         fontSize: 14,
         lineHeight: "20px",
       }}
@@ -53,6 +69,7 @@ export function SeatListFallback({
               <button
                 type="button"
                 className="seatly-hud-btn"
+                data-section={s.index}
                 onClick={() => store.enterSection(s.index)}
                 style={{
                   ...glass,
@@ -84,7 +101,10 @@ export function SeatListFallback({
           >
             All sections
           </button>
-          <h2 style={{ fontSize: 20, lineHeight: "28px", margin: "0 0 12px" }}>
+          <h2
+            tabIndex={-1}
+            style={{ fontSize: 20, lineHeight: "28px", margin: "0 0 12px", outline: "none" }}
+          >
             {venue.sections[sectionIndex]?.name}
           </h2>
           {rows.map((r) => (

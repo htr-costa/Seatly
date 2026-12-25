@@ -4,6 +4,7 @@ import type { SeatPickerHandle, SeatPickerProps } from "@seatly/seat-picker";
 import { auroraPark, createAvailabilitySnapshot, generateVenue } from "@seatly/venue-core";
 import dynamic from "next/dynamic";
 import { useEffect, useMemo, useState } from "react";
+import { parseQuality } from "./quality-param";
 
 const SeatPicker = dynamic(() => import("@seatly/seat-picker").then((m) => m.SeatPicker), {
   ssr: false,
@@ -24,15 +25,15 @@ export function DemoPicker(props: Omit<SeatPickerProps, "venue" | "availability"
   const [mounted, setMounted] = useState(false);
   useEffect(() => setMounted(true), []);
   if (!mounted) return null;
+  const params = new URLSearchParams(window.location.search);
   return (
     <SeatPicker
+      quality={parseQuality(params.get("quality"))}
       {...props}
       venue={venue}
       availability={availability}
       onReady={(handle) => {
-        if (new URLSearchParams(window.location.search).get("debug") === "1") {
-          window.__seatly = handle;
-        }
+        if (params.get("debug") === "1") window.__seatly = handle;
         props.onReady?.(handle);
       }}
     />

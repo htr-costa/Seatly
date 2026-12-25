@@ -24,12 +24,7 @@ export function SectionList({
   const groups = useMemo(() => groupSections(venue, availability), [venue, availability]);
   const ref = useRef<HTMLDivElement>(null);
   useEffect(() => {
-    // The first section takes the focus, and closing gives it back to where it was.
-    const before = document.activeElement;
     ref.current?.querySelector<HTMLElement>(".seatly-item")?.focus();
-    return () => {
-      if (before instanceof HTMLElement && before.isConnected) before.focus();
-    };
   }, []);
   return (
     <div
@@ -38,8 +33,7 @@ export function SectionList({
       role="dialog"
       aria-label="Section list"
       onKeyDown={(e) => {
-        // The panel handles its own keys: the scene behind it must not react to them.
-        e.nativeEvent.stopPropagation();
+        // The panel handles its own keys; KeyboardLayer leaves dialogs alone.
         if (e.key === "Escape") onClose();
         const step = e.key === "ArrowDown" ? 1 : e.key === "ArrowUp" ? -1 : 0;
         if (step === 0) return;

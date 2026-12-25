@@ -49,7 +49,7 @@ export function groupSections(venue: Venue, availability: Uint8Array): SectionGr
   return [...groups.values()];
 }
 
-/** Rows (1-based) of a section with 1-based seat numbers; `available` mirrors the buffer. */
+/** Rows (1-based) of a section with 1-based seat numbers; 0 in the buffer is taken. */
 export function buildSeatRows(
   venue: Venue,
   availability: Uint8Array,
@@ -62,7 +62,7 @@ export function buildSeatRows(
     seats: Array.from({ length: row.seatCount }, (_, n) => ({
       index: row.seatStart + n,
       number: n + 1,
-      available: availability[row.seatStart + n] === 1,
+      available: availability[row.seatStart + n] !== 0,
     })),
   }));
 }

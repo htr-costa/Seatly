@@ -90,6 +90,25 @@ describe("describeAction", () => {
       label: "Select this seat",
     });
   });
+  it("offers nothing for a seat that was taken, and says so", () => {
+    const taken = free.slice();
+    taken[seat] = 0;
+    const now = { view: inSeat, availability: taken };
+    expect(describeAction(input(now))).toBeNull();
+    expect(describePlace(input(now)).detail).toContain("Taken");
+    // Seats chosen elsewhere can still be bought.
+    expect(describeAction(input({ ...now, selected: [seat + 1] }))).toMatchObject({
+      kind: "buy",
+      label: "Buy 1 seat",
+    });
+  });
+  it("opens the section that the text next to it names", () => {
+    const a = describeAction(input({ lastSection: section, hoveredSection: 3 }));
+    expect(a).toMatchObject({ kind: "enter", sectionIndex: 3 });
+    expect(describeAction(input({ lastSection: section }))).toMatchObject({
+      sectionIndex: section,
+    });
+  });
   it("leads back to the last section, and is absent without a selection", () => {
     expect(describeAction(input({ lastSection: section }))).toMatchObject({
       kind: "enter",

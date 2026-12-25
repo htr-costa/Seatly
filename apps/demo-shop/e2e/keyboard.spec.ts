@@ -1,5 +1,5 @@
 import { expect, test } from "@playwright/test";
-import { count, open, picker, settled } from "./helpers";
+import { count, open, openSection, picker, settled } from "./helpers";
 
 test("the whole journey works from the keyboard", async ({ page }) => {
   await open(page);
@@ -96,9 +96,48 @@ test("the section list opens a section without aiming", async ({ page }) => {
   await page.keyboard.press("Escape");
   await expect(list).toBeHidden();
   await expect(picker(page)).toHaveAttribute("data-view", "overview");
+  await expect(opener).toBeFocused();
 
-  await page.getByRole("button", { name: "Section list" }).click();
-  await list.getByRole("button", { name: /^311/ }).click();
+  // Choosing hands the focus to the scene, so the arrows go on from there.
+  await opener.click();
+  await list.getByRole("button", { name: /^311/ }).focus();
+  await page.keyboard.press("Enter");
   await expect(list).toBeHidden();
   await expect(picker(page)).toHaveAttribute("data-section", "311");
+  await expect(page.getByRole("application")).toBeFocused();
+  await expect(page.locator("[aria-live='polite']")).toContainText(/311.*free/);
+  await settled(page);
+  await page.keyboard.press("ArrowRight");
+  await expect(picker(page)).toHaveAttribute("data-hover-seat", /^311-/);
+});
+
+test("keys in the section list do not reach the scene behind it", async ({ page }) => {
+  await open(page);
+  await openSection(page, "311");
+  await page.getByRole("button", { name: "Section list" }).click();
+  const list = page.getByRole("dialog", { name: "Section list" });
+  await expect(list).toBeVisible();
+  await page.keyboard.press("ArrowDown");
+  await page.keyboard.press("v");
+  await expect(picker(page)).not.toHaveAttribute("data-hover-seat", /.+/);
+  await page.keyboard.press("Escape");
+  await expect(list).toBeHidden();
+  await expect(picker(page)).toHaveAttribute("data-section", "311");
+  await expect(picker(page)).toHaveAttribute("data-view", "section");
+});
+
+test("escape on a button that goes away keeps the keyboard in the picker", async ({ page }) => {
+  await open(page);
+  await openSection(page, "311");
+  await page.getByRole("button", { name: "All sections" }).focus();
+  await page.keyboard.press("Escape");
+  await expect(picker(page)).toHaveAttribute("data-view", "overview");
+  await expect(page.getByRole("application")).toBeFocused();
+  // The footer names the section in focus, and its button opens that one.
+  await page.keyboard.press("ArrowRight");
+  const next = await picker(page).getAttribute("data-hover-section");
+  expect(next).not.toBe("311");
+  await page.getByRole("button", { name: "See the seats" }).focus();
+  await page.keyboard.press("Enter");
+  await expect(picker(page)).toHaveAttribute("data-section", next!);
 });

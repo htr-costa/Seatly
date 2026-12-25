@@ -4,7 +4,8 @@ export type PointerHandlers = {
   /** A pointer rests or moves over the canvas without dragging; canvas pixels. */
   onHover(x: number, y: number, pointerType: string): void;
   onLeave(): void;
-  onDrag(dx: number, dy: number): void;
+  /** `at` is where the pointer is now. */
+  onDrag(dx: number, dy: number, at: { x: number; y: number }, pointerType: string): void;
   onZoom(factor: number): void;
   /** A press released without travelling. */
   onTap(x: number, y: number, pointerType: string, shift: boolean): void;
@@ -53,7 +54,7 @@ export function attachPointerInput(el: HTMLElement, h: PointerHandlers): () => v
     if (!dragging && start && Math.hypot(p.x - start.x, p.y - start.y) > DRAG_THRESHOLD_PX) {
       dragging = true;
     }
-    if (dragging) h.onDrag(p.x - last.x, p.y - last.y);
+    if (dragging) h.onDrag(p.x - last.x, p.y - last.y, p, e.pointerType);
     active.set(e.pointerId, p);
   };
   const onUp = (e: PointerEvent) => {

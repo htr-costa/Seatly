@@ -1,7 +1,7 @@
 "use client";
 
 import { getSeatInfo, type Venue } from "@seatly/venue-core";
-import type { ReactNode } from "react";
+import type { ReactNode, Ref } from "react";
 import type { Action, Place } from "./place";
 
 export type FooterProps = {
@@ -20,6 +20,9 @@ export type FooterProps = {
   onAction: () => void;
   onRemove: (seatIndex: number) => void;
   onOpenList: (() => void) | null;
+  /** The list is on screen; its button stays, so the focus can return to it. */
+  listOpen: boolean;
+  listButtonRef: Ref<HTMLButtonElement>;
 };
 
 /** Where you are on the left, what you can do on the right. */
@@ -67,7 +70,14 @@ export function Footer(p: FooterProps) {
         <div className="seatly-row">
           {p.hint}
           {p.onOpenList && (
-            <button type="button" className="seatly-link" onClick={p.onOpenList}>
+            <button
+              ref={p.listButtonRef}
+              type="button"
+              className="seatly-link"
+              aria-haspopup="dialog"
+              aria-expanded={p.listOpen}
+              onClick={p.onOpenList}
+            >
               <span aria-hidden="true">≡</span>
               Section list
             </button>

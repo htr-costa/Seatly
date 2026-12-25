@@ -97,7 +97,7 @@ export const HUD_CSS = `
 .seatly-tag span { display: block; font-size: 13px; line-height: 18px; color: #E4E6EC; }
 .seatly-tag[data-kind="seat"] strong { font-size: 25px; line-height: 26px; }
 
-.seatly-notice { position: absolute; top: 88px; left: 50%; transform: translateX(-50%); z-index: 4; max-width: calc(100% - 32px); pointer-events: none; }
+.seatly-notice { position: absolute; top: 88px; left: 50%; transform: translateX(-50%); z-index: 6; max-width: calc(100% - 32px); pointer-events: none; }
 .seatly-panel {
   position: absolute; z-index: 5; top: 20px; right: 20px; bottom: 20px; width: min(360px, calc(100% - 40px));
   display: flex; flex-direction: column; border: 1px solid #2A3550; border-radius: 12px;
@@ -150,7 +150,7 @@ export const HUD_CSS = `
   .seatly-bottom { bottom: 12px; }
   .seatly-number { font-size: 44px; line-height: 40px; }
 }
-@media (pointer: coarse) {
+@media (any-pointer: coarse) {
   .seatly-chip { min-height: 44px; padding: 0 14px; }
 }
 @media (prefers-reduced-motion: reduce) {

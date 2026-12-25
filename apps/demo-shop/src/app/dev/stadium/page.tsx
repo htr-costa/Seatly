@@ -5,7 +5,7 @@ import { auroraEvent } from "@seatly/venue-core";
 import { useSearchParams } from "next/navigation";
 import { Suspense, useState } from "react";
 import { DemoPicker } from "../../DemoPicker";
-import { parseQuality } from "./quality-param";
+import { parseQuality } from "../../quality-param";
 
 /** Diagnostics: the picker with a fixed preset (`?quality=`) and a readout of its callbacks. */
 function StadiumScene() {

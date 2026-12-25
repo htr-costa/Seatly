@@ -41,6 +41,9 @@ function sectionTitle(s: { stand: string; tierName: string }): string {
   return [s.stand, s.tierName].filter(Boolean).join(" · ");
 }
 
+/** The section the footer names in the overview. */
+const namedSection = (input: PlaceInput) => input.hoveredSection ?? input.lastSection;
+
 export function describePlace(input: PlaceInput): Place {
   const { venue, availability, view } = input;
   if (view.kind === "seat") {
@@ -48,7 +51,13 @@ export function describePlace(input: PlaceInput): Place {
     return {
       number: seat.sectionLabel,
       title: `Row ${seat.row} · Seat ${seat.number}`,
-      detail: [sectionTitle(seat), seat.accessible ? "Accessible" : ""].filter(Boolean).join(" · "),
+      detail: [
+        sectionTitle(seat),
+        seat.accessible ? "Accessible" : "",
+        availability[view.seatIndex] === 0 ? "Taken" : "",
+      ]
+        .filter(Boolean)
+        .join(" · "),
       back: `Section ${seat.sectionLabel}`,
     };
   }
@@ -65,8 +74,7 @@ export function describePlace(input: PlaceInput): Place {
       back: "All sections",
     };
   }
-  const index =
-    view.kind === "section" ? view.sectionIndex : (input.hoveredSection ?? input.lastSection);
+  const index = view.kind === "section" ? view.sectionIndex : namedSection(input);
   if (index !== null) {
     const s = getSectionSummary(venue, availability, index);
     return {
@@ -87,19 +95,18 @@ export function describePlace(input: PlaceInput): Place {
   };
 }
 
-export type Action = {
-  kind: "buy" | "select" | "enter";
-  label: string;
-  price: string | null;
-};
+export type Action = { label: string; price: string | null } & (
+  { kind: "buy" } | { kind: "select"; seatIndex: number } | { kind: "enter"; sectionIndex: number }
+);
 
 /** The yellow button, or `null` when there is nothing to do yet. */
 export function describeAction(input: PlaceInput): Action | null {
-  const { venue, view, selected } = input;
+  const { venue, availability, view, selected } = input;
   const inView = view.kind === "seat" ? view.seatIndex : null;
-  if (inView !== null && !selected.includes(inView)) {
+  if (inView !== null && availability[inView] !== 0 && !selected.includes(inView)) {
     return {
       kind: "select",
+      seatIndex: inView,
       label: "Select this seat",
       price: formatPrice(getSeatInfo(venue, inView).priceCents),
     };
@@ -109,13 +116,14 @@ export function describeAction(input: PlaceInput): Action | null {
     const label =
       selected.length > 1
         ? `Buy ${selected.length} seats`
-        : inView !== null
+        : selected[0] === inView
           ? "Buy this seat"
           : "Buy 1 seat";
     return { kind: "buy", label, price: formatPrice(total) };
   }
-  if (view.kind === "overview" && input.lastSection !== null) {
-    return { kind: "enter", label: "See the seats", price: null };
+  const sectionIndex = namedSection(input);
+  if (view.kind === "overview" && input.lastSection !== null && sectionIndex !== null) {
+    return { kind: "enter", sectionIndex, label: "See the seats", price: null };
   }
   return null;
 }
