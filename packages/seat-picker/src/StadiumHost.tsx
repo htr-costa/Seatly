@@ -27,6 +27,8 @@ import { Stadium, type Pace } from "./scene/stadium";
 const FAR = 2600;
 /** Longest wait for the sign font before drawing the signs with a fallback. */
 const FONT_WAIT_MS = 1200;
+/** Longest wait for the shaders before drawing anyway, which blocks the page until they are done. */
+const SHADER_WAIT_MS = 10_000;
 /**
  * Least time between two pictures while only the city moves. Up to 100 Hz every frame of the
  * display gets one; a faster display would draw the same small cars again and again for nothing.
@@ -64,7 +66,25 @@ export type StadiumHostProps = {
   onReady: () => void;
 };
 
-type Scene = { stadium: Stadium; director: CameraDirector; picker: VenuePicker };
+type Scene = {
+  stadium: Stadium;
+  director: CameraDirector;
+  picker: VenuePicker;
+  /** False while its shaders compile: the canvas keeps what it shows. */
+  drawable: boolean;
+};
+
+/** Settles with the promise, or without it after `ms`. */
+function atMost(ms: number, promise: Promise<unknown>): Promise<void> {
+  return new Promise((resolve) => {
+    const timer = setTimeout(resolve, ms);
+    const done = () => {
+      clearTimeout(timer);
+      resolve();
+    };
+    promise.then(done, done);
+  });
+}
 
 /** Top of the hovered section or seat, where its tag points. */
 function tagAnchor(venue: Venue, store: InteractionStore): Vec3 | null {
@@ -160,14 +180,16 @@ export function StadiumHost(props: StadiumHostProps) {
     let cancelled = false;
     let built: Scene | null = null;
     let unsubscribe = () => {};
-    const build = () => {
+    const build = async () => {
       if (cancelled) return;
       const { availability } = latest.current;
       const stadium = new Stadium(venue, availability, event);
       const { width, height } = sizeRef.current;
       const director = new CameraDirector(venue, stadium.shape, width / height);
-      built = { stadium, director, picker: new VenuePicker(venue, stadium.shape) };
-      sceneRef.current = built;
+      const picker = new VenuePicker(venue, stadium.shape);
+      const own: Scene = { stadium, director, picker, drawable: false };
+      built = own;
+      sceneRef.current = own;
       scene.add(stadium.group);
 
       let last: View | null = null;
@@ -194,17 +216,15 @@ export function StadiumHost(props: StadiumHostProps) {
       sync();
       unsubscribe = store.subscribe(sync);
       stadium.setDetail(latest.current.settings);
+      await atMost(SHADER_WAIT_MS, pipelineRef.current!.compile(latest.current.settings));
+      if (cancelled) return;
+      own.drawable = true;
       latest.current.onReady();
       invalidate();
     };
-    let timer: ReturnType<typeof setTimeout> | undefined;
-    void Promise.race([
-      loadSignFont(),
-      new Promise((resolve) => (timer = setTimeout(resolve, FONT_WAIT_MS))),
-    ]).then(build);
+    void atMost(FONT_WAIT_MS, loadSignFont()).then(build);
     return () => {
       cancelled = true;
-      clearTimeout(timer);
       unsubscribe();
       if (built) {
         scene.remove(built.stadium.group);
@@ -229,12 +249,31 @@ export function StadiumHost(props: StadiumHostProps) {
   }, [gl, scene, camera]);
 
   useEffect(() => {
-    gl.setPixelRatio(settings.dpr);
-    gl.setSize(sizeRef.current.width, sizeRef.current.height, false);
-    pipelineRef.current?.setSize(sizeRef.current.width, sizeRef.current.height);
-    pipelineRef.current?.configure(settings);
-    sceneRef.current?.stadium.setDetail(settings);
-    redraw();
+    const pipeline = pipelineRef.current!;
+    let stale = false;
+    const apply = () => {
+      if (stale) return;
+      gl.setPixelRatio(settings.dpr);
+      gl.setSize(sizeRef.current.width, sizeRef.current.height, false);
+      pipeline.setSize(sizeRef.current.width, sizeRef.current.height);
+      pipeline.configure(settings);
+      sceneRef.current?.stadium.setDetail(settings);
+      redraw();
+    };
+    const drawn = sceneRef.current;
+    if (!drawn?.drawable || pipeline.drawsLike(settings)) {
+      apply();
+    } else {
+      // Other shaders: the last picture stays until they are ready.
+      drawn.drawable = false;
+      void atMost(SHADER_WAIT_MS, pipeline.compile(settings)).then(() => {
+        drawn.drawable = true;
+        apply();
+      });
+    }
+    return () => {
+      stale = true;
+    };
   }, [gl, scene, camera, settings, invalidate]);
 
   useEffect(() => {
@@ -323,7 +362,7 @@ export function StadiumHost(props: StadiumHostProps) {
   useFrame(() => {
     const s = sceneRef.current;
     const pipeline = pipelineRef.current;
-    if (!s || !pipeline) return;
+    if (!s?.drawable || !pipeline) return;
     const before = pace.current;
     // The time of the frame itself, without the jitter of a clock read somewhere inside it.
     const now = Number(document.timeline.currentTime);

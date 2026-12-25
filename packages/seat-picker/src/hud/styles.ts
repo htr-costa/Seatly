@@ -47,8 +47,8 @@ export const HUD_CSS = `
   -webkit-tap-highlight-color: transparent;
 }
 .seatly canvas { display: block; user-select: none; -webkit-user-select: none; }
-.seatly-stage { position: absolute; inset: 0; opacity: 0; transition: opacity 900ms ease-out; }
-.seatly-stage[data-ready="true"] { opacity: 1; }
+.seatly-stage { position: absolute; inset: 0; opacity: 0; pointer-events: none; transition: opacity 900ms ease-out; }
+.seatly-stage[data-ready="true"] { opacity: 1; pointer-events: auto; }
 .seatly-shade { position: absolute; inset: 0; pointer-events: none; background: linear-gradient(to top, rgba(8, 13, 32, 0.62), transparent 26%); }
 .seatly-cut { position: absolute; inset: 0; pointer-events: none; background: #0B1228; animation: seatly-cut 260ms ease-out both; }
 @keyframes seatly-cut { from { opacity: 1; } to { opacity: 0; } }

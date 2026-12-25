@@ -25,6 +25,53 @@ for (const quality of ["low", "medium", "high", "auto"]) {
   });
 }
 
+/**
+ * Logs when the page asks for a shader program and when it has to wait for one. The returned
+ * function tells how many were asked for since its last call, and how many of them late: after
+ * the first wait. Each of those blocks the page on its own.
+ */
+async function watchShaders(page: Page) {
+  await page.addInitScript(() => {
+    const w = window as unknown as { shaders: string[] };
+    w.shaders = [];
+    const proto = WebGL2RenderingContext.prototype;
+    const { linkProgram, getProgramParameter } = proto;
+    proto.linkProgram = function (program) {
+      w.shaders.push("ask");
+      linkProgram.call(this, program);
+    };
+    proto.getProgramParameter = function (program, name) {
+      if (name === this.ACTIVE_UNIFORMS) w.shaders.push("wait");
+      return getProgramParameter.call(this, program, name) as unknown;
+    };
+  });
+  return async () => {
+    const log = () => page.evaluate(() => (window as unknown as { shaders: string[] }).shaders);
+    await expect.poll(async () => (await log()).includes("wait")).toBe(true);
+    const all = await log();
+    await page.evaluate(() => ((window as unknown as { shaders: string[] }).shaders = []));
+    const count = (part: string[]) => part.filter((x) => x === "ask").length;
+    return { asked: count(all), late: count(all.slice(all.indexOf("wait"))) };
+  };
+}
+
+test("the scene asks for all its shaders before it waits for one", async ({ page }) => {
+  const shaders = await watchShaders(page);
+  await open(page, "/dev/stadium?quality=medium&debug=1");
+  const first = await shaders();
+  expect(first.asked).toBeGreaterThan(20);
+  // Only the passes of the composer, which are few and tiny.
+  expect(first.late).toBeLessThanOrEqual(6);
+
+  // A device that turns out too slow gets the direct pass, whose shaders are all different.
+  await page.evaluate(() => window.history.replaceState(null, "", "?quality=low&debug=1"));
+  await expect(picker(page)).toHaveAttribute("data-quality", "low");
+  const second = await shaders();
+  expect(second.asked).toBeGreaterThan(20);
+  expect(second.late).toBe(0);
+  await openSection(page, "311");
+});
+
 /** Counts drawn frames from now on. */
 async function countFrames(page: Page): Promise<() => Promise<number>> {
   await page.addInitScript(() => {
