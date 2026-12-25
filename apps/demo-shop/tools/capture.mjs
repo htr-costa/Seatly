@@ -46,7 +46,7 @@ page.on("pageerror", (e) => console.log("[pageerror]", e.message));
 await page.goto(`${o.url}/dev/stadium?quality=${o.quality}&debug=1`);
 await page.waitForFunction(() => window.__seatly, undefined, { timeout: 60_000 });
 await page.addStyleTag({
-  content: `.readout, nextjs-portal { display: none !important }${
+  content: `.readout, nextjs-portal, .seatly::after { display: none !important }${
     o.clean ? ".seatly-top, .seatly-bottom, .seatly-shade { display: none !important }" : ""
   }`,
 });
