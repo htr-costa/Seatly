@@ -29,12 +29,15 @@ It works the same way on a phone:
 ## Features
 
 - **A full stadium.** Aurora Park has 41,960 seats in three tiers, all generated from a config file. So is the sunrise in its stands: each chair gets its own color.
+- **A building with an address.** The main entrance is a glass sun under the name of the stadium. Eleven more gates have their own letters, and the fans outside walk to real doors. All of it comes from the config, too.
 - **A living city.** Around it are about a thousand buildings, parks and a harbor. Cars stop at traffic lights, a ferry crosses the water and fans walk to the gates.
 - **Mouse, touch and keyboard.** Each of them can do the whole journey.
 - **A list when 3D is not available.** Without WebGL, buyers choose from a plain list of sections and seats.
 - **Reduced motion.** Camera flights become simple cuts when the system asks for less movement.
 - **Quality that adapts.** The picker starts with a guess about the device and adjusts to how fast it really draws.
 - **Quiet when idle.** The city comes to rest shortly after you do. When nothing moves, nothing is drawn, which saves battery.
+
+![The main entrance, a half sun of glass that is mirrored on the square, under the lit name Aurora Park](docs/images/entrance.jpg)
 
 ![The stadium in its city by the harbor, with a bridge, a ferry, marinas and a Ferris wheel](docs/images/city.jpg)
 
@@ -98,9 +101,9 @@ Median time per frame at 1920x1080, on an RTX 5070 with a production build:
 
 | Quality | Overview (GPU) | Section (GPU) | Seat view (GPU) | CPU        | Textures     |
 | ------- | -------------- | ------------- | --------------- | ---------- | ------------ |
-| Low     | 0.50 ms        | 0.24 ms       | 0.36 ms         | 0.2–0.5 ms | 4.2 MB       |
-| Medium  | 0.58 ms        | 0.34 ms       | 0.42 ms         | 0.3–0.6 ms | up to 118 MB |
-| High    | 0.59 ms        | 0.41 ms       | 0.53 ms         | 0.4–0.6 ms | up to 165 MB |
+| Low     | 0.52 ms        | 0.21 ms       | 0.38 ms         | 0.3–0.5 ms | 9.9 MB       |
+| Medium  | 0.79 ms        | 0.36 ms       | 0.52 ms         | 0.4–0.7 ms | up to 123 MB |
+| High    | 0.87 ms        | 0.44 ms       | 0.53 ms         | 0.4–0.8 ms | up to 171 MB |
 
 That is a fast card with other programs open, so read these numbers as an order of magnitude: they move by a tenth or two between runs. The goal is 60 fps on a laptop with integrated graphics, and that has not been measured yet. On a Galaxy S22 Ultra it felt smooth in a hands-on try, without a frame counter.
 
