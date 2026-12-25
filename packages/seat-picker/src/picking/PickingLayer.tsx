@@ -20,7 +20,7 @@ import {
 } from "three";
 import { OCCLUDER_LAYER } from "./occluder";
 import { decodeId, fillIdColors } from "./id-codec";
-import { resolvePickResult, type PickResult } from "./pick-result";
+import { resolvePickResult, resolveSeatModeMiss, type PickResult } from "./pick-result";
 
 export type { PickResult };
 
@@ -66,6 +66,8 @@ export function PickingLayer({ venue, mode, onPick }: PickingLayerProps): null {
     return t;
   }, []);
   const scene = useMemo(() => new Scene(), []);
+  // Section ids, used for a second pass when the seat pass misses in seat mode.
+  const sectionScene = useMemo(() => new Scene(), []);
   // Black, depth-writing override for occluders (walls, roof); decodes to id 0.
   const occluderMaterial = useMemo(
     () =>
@@ -88,12 +90,11 @@ export function PickingLayer({ venue, mode, onPick }: PickingLayerProps): null {
   }, []);
 
   const seatSectionIndex = mode.kind === "seat" ? mode.sectionIndex : -1;
-  useEffect(() => {
-    const isSeatMode = seatSectionIndex >= 0;
-    const section = isSeatMode ? venue.sections[seatSectionIndex] : undefined;
+  const buildMesh = (target: Scene, seatMode: boolean, sectionIdx: number): (() => void) => {
+    const section = seatMode ? venue.sections[sectionIdx] : undefined;
     const start = section ? section.seatStart : 0;
     const count = section ? section.seatCount : venue.seatCount;
-    const scale = isSeatMode ? 1 : SECTION_SCALE;
+    const scale = seatMode ? 1 : SECTION_SCALE;
     const mesh = new InstancedMesh(geometry, material, Math.max(count, 1));
     mesh.count = count;
     mesh.frustumCulled = false;
@@ -110,22 +111,34 @@ export function PickingLayer({ venue, mode, onPick }: PickingLayerProps): null {
       );
       scaleVec.set(scale, 1, scale);
       matrix.compose(posVec, quat, scaleVec).toArray(array, n * 16);
-      ids[n] = (isSeatMode ? i : sectionIndex[i]!) + 1;
+      ids[n] = (seatMode ? i : sectionIndex[i]!) + 1;
     }
     const colors = new Float32Array(Math.max(count, 1) * 3);
     fillIdColors(ids, colors);
     mesh.instanceColor = new InstancedBufferAttribute(colors, 3);
     mesh.instanceMatrix.needsUpdate = true;
-    scene.add(mesh);
-    builtKind.current = isSeatMode ? "seat" : "section";
+    target.add(mesh);
+    return () => {
+      target.remove(mesh);
+      mesh.dispose();
+    };
+  };
+
+  useEffect(() => {
+    const dispose = buildMesh(scene, seatSectionIndex >= 0, seatSectionIndex);
+    builtKind.current = seatSectionIndex >= 0 ? "seat" : "section";
     lastResult.current = undefined;
     dirty.current = true;
     return () => {
-      scene.remove(mesh);
+      dispose();
       builtKind.current = null;
-      mesh.dispose();
     };
   }, [venue, seatSectionIndex, scene, geometry, material]);
+
+  useEffect(() => {
+    if (seatSectionIndex < 0) return;
+    return buildMesh(sectionScene, false, 0);
+  }, [venue, seatSectionIndex >= 0, sectionScene, geometry, material]);
 
   useEffect(() => {
     dirty.current = true;
@@ -176,6 +189,8 @@ export function PickingLayer({ venue, mode, onPick }: PickingLayerProps): null {
     const height = el.clientHeight;
     if (width === 0 || height === 0) return;
 
+    let seatId = 0;
+    let sectionId = 0;
     const prevTarget = gl.getRenderTarget();
     const prevAutoClear = gl.autoClear;
     const prevAlpha = gl.getClearAlpha();
@@ -185,27 +200,33 @@ export function PickingLayer({ venue, mode, onPick }: PickingLayerProps): null {
     try {
       camera.setViewOffset(width, height, Math.floor(p.x), Math.floor(p.y), 1, 1);
       gl.setRenderTarget(target);
-      gl.autoClear = true;
-      gl.setClearColor(0x000000, 1);
-      gl.clear();
-      // Occluder pass: only OCCLUDER_LAYER objects of the main scene, drawn black.
-      const prevMask = camera.layers.mask;
-      const prevOverride: Material | null = mainScene.overrideMaterial;
-      const prevBackground = mainScene.background;
-      try {
-        camera.layers.set(OCCLUDER_LAYER);
-        mainScene.overrideMaterial = occluderMaterial;
-        mainScene.background = null;
-        gl.render(mainScene, camera);
-      } finally {
-        camera.layers.mask = prevMask;
-        mainScene.overrideMaterial = prevOverride;
-        mainScene.background = prevBackground;
-      }
-      // Id pass on top of the occluder depth.
-      gl.autoClear = false;
-      gl.render(scene, camera);
-      gl.readRenderTargetPixels(target, 0, 0, 1, 1, pixel);
+      const readPass = (idScene: Scene): number => {
+        gl.autoClear = true;
+        gl.setClearColor(0x000000, 1);
+        gl.clear();
+        // Occluder pass: only OCCLUDER_LAYER objects of the main scene, drawn black.
+        const prevMask = camera.layers.mask;
+        const prevOverride: Material | null = mainScene.overrideMaterial;
+        const prevBackground = mainScene.background;
+        try {
+          camera.layers.set(OCCLUDER_LAYER);
+          mainScene.overrideMaterial = occluderMaterial;
+          mainScene.background = null;
+          gl.render(mainScene, camera);
+        } finally {
+          camera.layers.mask = prevMask;
+          mainScene.overrideMaterial = prevOverride;
+          mainScene.background = prevBackground;
+        }
+        // Id pass on top of the occluder depth.
+        gl.autoClear = false;
+        gl.render(idScene, camera);
+        gl.readRenderTargetPixels(target, 0, 0, 1, 1, pixel);
+        return decodeId(pixel[0]!, pixel[1]!, pixel[2]!);
+      };
+      seatId = readPass(scene);
+      // Seat mode miss: a second pass with the section mesh, to allow switching sections.
+      if (seatId === 0 && builtKind.current === "seat") sectionId = readPass(sectionScene);
     } finally {
       if (prevView) {
         camera.setViewOffset(
@@ -224,8 +245,10 @@ export function PickingLayer({ venue, mode, onPick }: PickingLayerProps): null {
       gl.setClearColor(clearColor, prevAlpha);
     }
 
-    const id = decodeId(pixel[0]!, pixel[1]!, pixel[2]!);
-    const result: PickResult = resolvePickResult(builtKind.current, id);
+    const result: PickResult =
+      seatId === 0 && builtKind.current === "seat"
+        ? resolveSeatModeMiss(seatSectionIndex, sectionId)
+        : resolvePickResult(builtKind.current, seatId);
     const prev = lastResult.current;
     const same =
       prev !== undefined &&

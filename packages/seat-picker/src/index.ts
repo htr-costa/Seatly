@@ -33,4 +33,4 @@ export { StadiumScene } from "./StadiumScene";
 export type { StadiumSceneProps } from "./StadiumScene";
 export { SectionOutline } from "./SectionOutline";
 export type { SectionOutlineProps } from "./SectionOutline";
-export { formatPrice, formatSectionTooltip } from "./hud/format";
+export { formatPrice, formatSeatTooltip, formatSectionTooltip } from "./hud/format";

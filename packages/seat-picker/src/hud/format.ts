@@ -12,3 +12,14 @@ export function formatSectionTooltip(s: SectionSummary): string {
   const availability = s.freeCount === 0 ? "sold out" : `${s.freeCount} free`;
   return `${s.name} · ${formatPrice(s.priceCents)} · ${availability}`;
 }
+
+/** "Row 8 · Seat 14 · $180.00", plus "Accessible" and "Unavailable" when they apply. */
+export function formatSeatTooltip(
+  seat: { row: number; number: number; priceCents: number; accessible: boolean },
+  available: boolean,
+): string {
+  const parts = [`Row ${seat.row}`, `Seat ${seat.number}`, formatPrice(seat.priceCents)];
+  if (seat.accessible) parts.push("Accessible");
+  if (!available) parts.push("Unavailable");
+  return parts.join(" · ");
+}

@@ -1,16 +1,30 @@
 import type { View } from "./store";
 
 export type CanvasClickAction =
-  { type: "enter"; sectionIndex: number } | { type: "back" } | { type: "none" };
+  | { type: "enter"; sectionIndex: number }
+  | { type: "seat"; seatIndex: number }
+  | { type: "back" }
+  | { type: "none" };
 
-/** What a click on the canvas does, given the view and the section under the pointer. */
-export function resolveCanvasClick(view: View, hoveredSection: number | null): CanvasClickAction {
-  if (view.kind === "overview") {
-    return hoveredSection === null
-      ? { type: "none" }
-      : { type: "enter", sectionIndex: hoveredSection };
+/**
+ * What a click on the canvas does. A hovered seat is acted on first (only seats of
+ * the current section are pickable). Otherwise a hovered section (other than the
+ * current one when zoomed) is entered, animating the zoom; anything else, the
+ * background, goes back to the overview (and does nothing in the overview).
+ */
+export function resolveCanvasClick(
+  view: View,
+  hoveredSection: number | null,
+  hoveredSeat: number | null,
+): CanvasClickAction {
+  if (view.kind === "section" && hoveredSeat !== null) {
+    return { type: "seat", seatIndex: hoveredSeat };
   }
-  if (hoveredSection === null) return { type: "back" };
-  if (hoveredSection === view.sectionIndex) return { type: "none" };
-  return { type: "enter", sectionIndex: hoveredSection };
+  if (
+    hoveredSection !== null &&
+    !(view.kind === "section" && hoveredSection === view.sectionIndex)
+  ) {
+    return { type: "enter", sectionIndex: hoveredSection };
+  }
+  return view.kind === "overview" ? { type: "none" } : { type: "back" };
 }

@@ -85,3 +85,111 @@ for (const [label, url] of [
     await expect(page.getByRole("tooltip")).toBeHidden({ timeout: 30_000 });
   });
 }
+
+/** Last pointer position, tracked by the sweep helper. */
+let lastPointer: [number, number] = [0, 0];
+
+/** Enters a section, keeps the pointer still, then wiggles it until a seat tooltip shows. */
+async function enterSectionAndFindSeat(
+  page: Page,
+  want: "any" | "available" | "unavailable",
+): Promise<void> {
+  await openLow(page);
+  await hoverSomeSection(page);
+  await expect(page.getByRole("tooltip")).toContainText("free", SLOW);
+  await page.mouse.down();
+  await page.mouse.up();
+  await expect(page.locator("[data-view='section']")).toBeVisible(SLOW);
+  await page.waitForTimeout(3500);
+  // Stale section data must not show while zoomed (the pointer has not moved yet).
+  await expect(page.getByRole("tooltip")).toBeHidden();
+  const box = (await page.locator("canvas").boundingBox())!;
+  const tooltip = page.getByRole("tooltip");
+  for (let attempt = 0; attempt < 6; attempt++) {
+    for (let fy = 0.3; fy <= 0.8; fy += 0.05) {
+      for (let fx = 0.3; fx <= 0.7; fx += 0.04) {
+        const pos: [number, number] = [box.x + box.width * fx, box.y + box.height * fy];
+        await page.mouse.move(...pos);
+        lastPointer = pos;
+        await page.waitForTimeout(120);
+        if (!(await tooltip.isVisible())) continue;
+        const text = (await tooltip.textContent()) ?? "";
+        expect(text).not.toContain("free");
+        if (want === "any") return;
+        if (want === "unavailable" ? text.includes("Unavailable") : !text.includes("Unavailable"))
+          return;
+      }
+    }
+  }
+  throw new Error(`seat sweep found no ${want} seat tooltip in the zoomed section`);
+}
+
+test("hovering a seat shows row, seat and price", async ({ page }) => {
+  await enterSectionAndFindSeat(page, "any");
+  await expect(page.getByRole("tooltip")).toHaveText(/^Row \d+ · Seat \d+ · \$\d+\.\d{2}/);
+});
+
+test("single click selects and second click removes", async ({ page }) => {
+  await enterSectionAndFindSeat(page, "available");
+  await expect(page.getByRole("tooltip")).toHaveText(/Row \d+/);
+  await page.mouse.down();
+  await page.mouse.up();
+  await expect(page.getByTestId("selection-count")).toHaveText("1", SLOW);
+  await page.waitForTimeout(600);
+  await page.mouse.down();
+  await page.mouse.up();
+  await expect(page.getByTestId("selection-count")).toHaveText("0", SLOW);
+});
+
+test("double click selects and fires view", async ({ page }) => {
+  await enterSectionAndFindSeat(page, "available");
+  await page.mouse.dblclick(...lastPointer);
+  await expect(page.getByTestId("selection-count")).toHaveText("1", SLOW);
+  await expect(page.getByTestId("viewed-seat")).not.toHaveText("none");
+});
+
+test("double click on an unavailable seat does nothing", async ({ page }) => {
+  await enterSectionAndFindSeat(page, "unavailable");
+  await expect(page.getByRole("tooltip")).toContainText("Unavailable");
+  await page.mouse.dblclick(...lastPointer);
+  await page.waitForTimeout(800);
+  await expect(page.getByTestId("selection-count")).toHaveText("0");
+  await expect(page.getByTestId("viewed-seat")).toHaveText("none");
+});
+
+test("clicking another section while zoomed switches; the background goes back", async ({
+  page,
+}) => {
+  await openLow(page);
+  await hoverSomeSection(page);
+  await page.mouse.down();
+  await page.mouse.up();
+  const root = page.locator("[data-view='section']");
+  await expect(root).toBeVisible(SLOW);
+  const first = await root.getAttribute("data-section");
+  await page.waitForTimeout(3500);
+  const box = (await page.locator("canvas").boundingBox())!;
+  let found = false;
+  for (let fy = 0.02; fy <= 0.98 && !found; fy += 0.04) {
+    for (let fx = 0.02; fx <= 0.98 && !found; fx += 0.04) {
+      await page.mouse.move(box.x + box.width * fx, box.y + box.height * fy);
+      await page.waitForTimeout(100);
+      const hover = await root.getAttribute("data-hover-section");
+      if (hover && hover !== first) {
+        found = true;
+        await page.mouse.down();
+        await page.mouse.up();
+        await expect(root).toHaveAttribute("data-section", hover, SLOW);
+        await expect(page.getByRole("tooltip")).toBeHidden();
+      }
+    }
+  }
+  if (!found) throw new Error("no other section found under the pointer while zoomed");
+  await page.waitForTimeout(3500);
+  // The top-center canvas edge is sky: empty background goes back.
+  await page.mouse.move(box.x + box.width * 0.5, box.y + 4, { steps: 3 });
+  await page.waitForTimeout(500);
+  await page.mouse.down();
+  await page.mouse.up();
+  await expect(page.locator("[data-view='overview']")).toBeVisible(SLOW);
+});
