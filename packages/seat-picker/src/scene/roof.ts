@@ -93,7 +93,7 @@ export function createRoof(
   float seams = smoothstep(0.485, 0.5, abs(fract(vUv.x / 1.4) - 0.5));
   vec3 warm = ${glslColor("#e2a57c")} * (0.20 + 0.95 * pow(up, 1.6) * mix(1.0, scallop, 0.55)) * (1.0 - 0.18 * seams);
   vec3 dark = ${glslColor("#0b0a0f")} * (0.6 + 0.6 * vNormal.y);
-  color = mix(dark, warm, wall * mix(0.10, 1.0, uInside));`,
+  color = mix(dark, warm, wall * mix(0.02, 1.0, uInside));`,
     }),
   );
 
@@ -195,7 +195,7 @@ void main() {
   // Never smaller than a few pixels, so distant lamps do not flicker.
   float size = max(aLamp.w, -view.z * 0.006);
   vQuad = position.xy;
-  vPower = aPower * uRoof * mix(0.65, 1.0, smoothstep(20.0, 90.0, -view.z));
+  vPower = aPower * uRoof * mix(0.3, 1.0, smoothstep(35.0, 100.0, -view.z));
   view.xy += position.xy * size;
   gl_Position = projectionMatrix * view;
 }
@@ -205,9 +205,9 @@ varying vec2 vQuad;
 varying float vPower;
 void main() {
   float d = length(vQuad);
-  float core = smoothstep(0.17, 0.09, d) * 5.0;
+  float core = smoothstep(0.13, 0.06, d) * 7.0;
   float halo = pow(max(0.0, 1.0 - d), 3.0) * 0.55;
-  vec3 color = mix(vec3(1.0, 0.70, 0.46), vec3(1.0, 0.93, 0.82), smoothstep(0.35, 0.0, d));
+  vec3 color = mix(vec3(1.0, 0.62, 0.36), vec3(1.0, 0.90, 0.76), smoothstep(0.30, 0.0, d));
   gl_FragColor = vec4(color * (core + halo) * vPower, 1.0);
   #include <tonemapping_fragment>
   #include <colorspace_fragment>

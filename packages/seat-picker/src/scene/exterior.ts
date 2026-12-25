@@ -67,8 +67,8 @@ function facade(part: Part, shape: BowlShape, shared: SharedUniforms): void {
     floors = ${(1 - i * 0.3).toFixed(2)} * (0.35 + 0.75 * t) * (0.45 + 0.75 * hash21(vec2(bay, ${i.toFixed(1)})));
   }`;
   }).join("\n  ")}
-  vec3 shell = ${glslColor("#171419")} * (0.7 + 0.5 * (1.0 - h));
-  color = shell + ${glslColor("#e39a68")} * floors * (1.0 - slat * 0.85) * 0.85;
+  vec3 shell = ${glslColor("#141217")} * (0.7 + 0.5 * (1.0 - h));
+  color = shell + ${glslColor("#d9905f")} * floors * (1.0 - slat * 0.85) * 0.6;
   color += ${glslColor("#c07a66")} * 0.10 * exp(-vWorld.y * 0.12);`,
     }),
   );
@@ -78,8 +78,8 @@ function facade(part: Part, shape: BowlShape, shared: SharedUniforms): void {
     const y = b * parapet.y;
     const o = offsetAt(y);
     ledges.sweep(shape.outline, samples, [
-      [o - 0.1, y + 0.4],
-      [o + 1.3, y + 0.4],
+      [o - 0.1, y + 0.6],
+      [o + 1.3, y + 0.6],
       [o + 1.3, y - 0.3],
       [o - 0.1, y - 0.3],
     ]);
@@ -91,7 +91,7 @@ function facade(part: Part, shape: BowlShape, shared: SharedUniforms): void {
       haze: false,
       fragment: /* glsl */ `
   float edge = step(abs(vNormal.y), 0.5);
-  color = mix(${glslColor("#221c20")}, ${glslColor("#ffe0c2")} * 1.25, edge);
+  color = mix(${glslColor("#221c20")}, ${glslColor("#ffe2c6")} * 2.8, edge);
   if (vNormal.y < -0.5) color = ${glslColor("#e39a68")} * 0.5;`,
     }),
   );
@@ -142,7 +142,7 @@ function plaza(part: Part, shape: BowlShape, shared: SharedUniforms): void {
     return `{
     float along = (fract(${i === 0 ? "vUv.x" : "vUv.y"} * ${r.count.toFixed(1)} + 0.5) - 0.5) * ${spacing.toFixed(3)};
     float d2 = along * along + (o - ${r.offset.toFixed(3)}) * (o - ${r.offset.toFixed(3)});
-    pools += exp(-d2 / 42.0) + 1.3 * exp(-d2 / 5.0);
+    pools += exp(-d2 / 95.0) + 0.9 * exp(-d2 / 7.0);
   }`;
   };
   part.add(
@@ -157,17 +157,18 @@ function plaza(part: Part, shape: BowlShape, shared: SharedUniforms): void {
   ${pool(1)}
   float t = (o - ${shape.parapet.outer.toFixed(3)}) / ${PLAZA_WIDTH.toFixed(1)};
   float cloud = noise2(vWorld.xz * 0.035) * 0.65 + noise2(vWorld.xz * 0.11 + 4.0) * 0.35;
-  vec3 stone = ${glslColor("#8d6a78")} * (0.55 + 0.75 * cloud);
+  // Large dark patches, as if low cloud drifted over the square.
+  vec3 stone = ${glslColor("#8a6b80")} * mix(0.22, 1.12, smoothstep(0.28, 0.66, cloud));
   float joints = smoothstep(0.93, 1.0, abs(fract(o / 5.2) - 0.5) * 2.0);
   joints *= 1.0 - smoothstep(0.1, 0.4, fwidth(o / 5.2));
   // Light spilling from the facade, then from the lamps.
   float spill = exp(-max(t, 0.0) * 5.0);
-  color = stone * (0.11 + 0.30 * spill + 0.55 * pools) * (1.0 - 0.3 * joints);
-  color *= mix(vec3(1.0), vec3(1.25, 0.92, 0.80), clamp(pools, 0.0, 1.0));
+  color = stone * (0.30 + 0.34 * pools) * (1.0 - 0.25 * joints);
+  color += ${glslColor("#e0906e")} * (0.42 * spill * (0.35 + 0.65 * cloud) + 0.10 * pools * pools);
   // Contact shadow at the foot of the wall.
   color *= 0.45 + 0.55 * smoothstep(-2.4, 1.6, o - ${shape.parapet.outer.toFixed(3)});
   // The square melts into the dark ring road.
-  float rim = smoothstep(0.78, 1.0, t + 0.10 * (cloud - 0.5));
+  float rim = smoothstep(0.80, 1.0, t + 0.16 * (cloud - 0.5));
   color = mix(color, ${glslColor("#0d0d16")}, rim);
   color = dither(color);`,
       // Below the pitch plane's own height range there is nothing to fight with.
@@ -264,16 +265,16 @@ export type Building = { x: number; z: number; yaw: number; w: number; d: number
 export function layoutCity(shape: BowlShape): Building[] {
   const rnd = random(20270320);
   const out: Building[] = [];
-  const clear = shape.parapet.outer + PLAZA_WIDTH + 26;
+  const clear = shape.parapet.outer + PLAZA_WIDTH + 20;
   const yaw = 0.42;
   const [s, c] = [Math.sin(yaw), Math.cos(yaw)];
-  const block = 46;
-  const street = 15;
+  const block = 36;
+  const street = 12;
   const pitch = block + street;
   const n = Math.ceil(CITY_RADIUS / pitch);
   for (let i = -n; i <= n; i++) {
     for (let j = -n; j <= n; j++) {
-      const park = rnd() < 0.1;
+      const park = rnd() < 0.05;
       const lots = rnd() < 0.55 ? 2 : 3;
       for (let a = 0; a < lots; a++) {
         for (let b = 0; b < lots; b++) {
@@ -291,14 +292,14 @@ export function layoutCity(shape: BowlShape): Building[] {
             Math.max(Math.abs(z) - shape.halfWidth, 0),
           );
           if (o < clear + lot * 0.7) continue;
-          const tall = r3 > 0.93 ? 22 : 0;
+          const tall = r3 > 0.95 ? 20 : 0;
           out.push({
             x,
             z,
             yaw,
-            w: lot * (0.62 + 0.3 * r1),
-            d: lot * (0.62 + 0.3 * r2),
-            h: 6 + 15 * r3 * r3 + tall * r1,
+            w: lot * (0.7 + 0.25 * r1),
+            d: lot * (0.7 + 0.25 * r2),
+            h: 5 + 13 * r3 * r3 + tall * r1,
           });
         }
       }
@@ -312,7 +313,7 @@ function city(part: Part, shape: BowlShape, shared: SharedUniforms): void {
   ground.rotateX(-Math.PI / 2);
   ground.translate(0, -0.25, 0);
   const fade = /* glsl */ `
-  float far = smoothstep(${(CITY_RADIUS * 0.28).toFixed(1)}, ${(CITY_RADIUS * 0.98).toFixed(1)}, length(vWorld.xz));`;
+  float far = smoothstep(${(CITY_RADIUS * 0.42).toFixed(1)}, ${(CITY_RADIUS * 0.98).toFixed(1)}, length(vWorld.xz));`;
   part.add(
     ground,
     sceneMaterial({
@@ -322,9 +323,13 @@ function city(part: Part, shape: BowlShape, shared: SharedUniforms): void {
   // Streets of the same rotated grid as the buildings, faintly lit.
   float s = sin(0.42);
   float c = cos(0.42);
-  vec2 g = vec2(vWorld.x * c - vWorld.z * s, vWorld.x * s + vWorld.z * c) / 61.0;
+  vec2 g = vec2(vWorld.x * c - vWorld.z * s, vWorld.x * s + vWorld.z * c) / 48.0;
   vec2 d = abs(fract(g) - 0.5);
   float street = smoothstep(0.40, 0.47, max(d.x, d.y));
+  // Service roads that follow the building.
+  float ring = bowlOffset(vWorld.xz) - ${(shape.parapet.outer + PLAZA_WIDTH).toFixed(2)};
+  float lanes = smoothstep(0.42, 0.49, abs(fract(ring / 5.0) - 0.5)) * step(1.0, ring) * step(ring, 18.0);
+  street = mix(street, lanes, step(ring, 20.0));
   float glow = street * (0.4 + 0.6 * noise2(vWorld.xz * 0.02));
   ${fade}
   color = ${glslColor("#0a0b14")} + ${glslColor("#6a4a58")} * glow * 0.16;
@@ -376,18 +381,21 @@ varying vec3 vN;
 varying float vId;
 void main() {
   bool roofTop = vN.y > 0.5;
-  // Windows of 3.4 x 3.2 m on the walls; a few skylights and masts on the roofs.
+  // A grid of small windows on the walls; skylights and terrace lamps on the roofs.
   vec2 wall = abs(vN.x) > 0.5 ? vLocal.zy : vLocal.xy;
-  vec2 grid = roofTop ? vLocal.xz / 6.5 : wall / vec2(3.4, 3.2);
+  vec2 grid = roofTop ? vLocal.xz / 3.6 : wall / vec2(2.7, 3.0);
   vec2 cell = floor(grid);
   vec2 inCell = abs(fract(grid) - 0.5);
   float px = max(fwidth(grid.x), fwidth(grid.y));
-  float shape = smoothstep(0.36 + px * 0.5, 0.36 - px * 0.5, max(inCell.x, inCell.y));
+  float shape = smoothstep(0.26 + px * 0.5, 0.26 - px * 0.5, max(inCell.x, inCell.y));
   float r = hash21(cell + vId * 7.31 + vN.xz * 13.0);
   float busy = hash11(vId * 1.7);
-  float on = step(1.0 - (roofTop ? 0.10 : 0.10 + 0.34 * busy * busy), r);
-  vec3 tint = mix(vec3(1.0, 0.76, 0.58), vec3(0.72, 0.80, 1.0), step(0.55, hash21(cell.yx + vId)));
-  float light = on * shape * (0.45 + 1.1 * hash21(cell * 3.1 + vId));
+  float chance = roofTop ? 0.11 : 0.16 + 0.26 * busy * busy;
+  float on = step(1.0 - chance, r);
+  vec3 tint = mix(vec3(1.0, 0.76, 0.58), vec3(0.72, 0.80, 1.0), step(0.30, hash21(cell.yx + vId)));
+  float light = on * shape * (0.7 + 1.9 * hash21(cell * 3.1 + vId));
+  // Windows smaller than a pixel melt into an even glimmer instead of sparkling.
+  light = mix(light, chance * 0.3, smoothstep(0.45, 1.1, px));
   ${fade}
   vec3 color = ${glslColor("#12121c")} * (roofTop ? 0.9 : 0.6);
   color += ${glslColor("#7a5060")} * 0.05 * exp(-vWorld.y * 0.15);
@@ -419,7 +427,7 @@ function sky(part: Part, shared: SharedUniforms): void {
   vec3 dusk = mix(low, middle, smoothstep(0.0, 0.30, h));
   dusk = mix(dusk, zenith, smoothstep(0.22, 0.75, h));
   float veil = noise2(vWorld.xz / (abs(vWorld.y) + 300.0) * 5.0);
-  dusk *= 0.85 + 0.3 * veil;
+  dusk *= 0.93 + 0.14 * veil;
   vec3 night = ${glslColor(NIGHT)} * 0.55;
   color = mix(night, dusk, uInside);
   color = dither(color);`,

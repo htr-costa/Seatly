@@ -2,10 +2,17 @@ import { auroraPark, generateVenue } from "@seatly/venue-core";
 import { describe, expect, it } from "vitest";
 import type { View } from "../interaction/store";
 import { VenuePicker } from "../picking/raycast";
-import { getBowlShape } from "../scene/shape";
+import { getBowlShape, offsetAt } from "../scene/shape";
 import { CameraDirector } from "./director";
 import { forwardOf, lookAngles, nearestAngle, projectToScreen, screenRay, type Vec3 } from "./pose";
-import { EYE_HEIGHT, overviewAnchors, overviewPose, seatPose, sectionPose } from "./views";
+import {
+  EYE_HEIGHT,
+  overviewAnchors,
+  overviewPose,
+  seatPose,
+  sectionFrame,
+  sectionPose,
+} from "./views";
 
 const venue = generateVenue(auroraPark);
 const shape = getBowlShape(auroraPark);
@@ -216,6 +223,30 @@ describe("CameraDirector", () => {
         from = to;
       }
     }
+  });
+
+  it("keeps the section in the picture and clears the roof on every way in and out", () => {
+    const d = create();
+    const { roof, parapet } = shape;
+    venue.sections.forEach((s, index) => {
+      if (index % 7 !== 0) return;
+      const target = sectionFrame(venue, index).center;
+      for (const view of [section(s.id), overview]) {
+        d.setView(view, true);
+        while (d.update(1 / 60)) {
+          const [x, y, z] = d.pose.position;
+          const p = projectToScreen(d.pose, [target.x, target.y, target.z], 1440, 900);
+          expect(p, `${s.id} behind the camera`).not.toBeNull();
+          expect(p!.x, s.id).toBeGreaterThan(0);
+          expect(p!.x, s.id).toBeLessThan(1440);
+          expect(p!.y, s.id).toBeGreaterThan(0);
+          expect(p!.y, s.id).toBeLessThan(900);
+          const o = offsetAt(shape, x, z);
+          const overRoof = o > roof.inner && o < parapet.outer;
+          expect(!overRoof || y > parapet.y, `${s.id} at ${x} ${y} ${z}`).toBe(true);
+        }
+      }
+    });
   });
 
   it("cuts without a flight for reduced motion", () => {

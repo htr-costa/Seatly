@@ -22,6 +22,9 @@ import type { QualitySettings } from "../quality";
 const BLOOM_THRESHOLD = 1.05;
 const BLOOM_SMOOTHING = 0.35;
 
+/** Seconds of motion each frame of a flight smears: a wide shutter, as in the reference. */
+const SHUTTER = 0.014;
+
 /** Blurs along the path each pixel travelled since the last frame, from the camera motion. */
 class CameraBlurEffect extends Effect {
   constructor() {
@@ -35,11 +38,14 @@ void mainImage(const in vec4 inputColor, const in vec2 uv, const in float depth,
   vec2 path = (uv - (before.xy / before.w * 0.5 + 0.5)) * uAmount;
   float l = length(path);
   path *= min(l, 0.045) / max(l, 1e-6);
-  vec4 sum = inputColor;
-  for (int i = 1; i < 9; i++) {
-    sum += texture2D(inputBuffer, clamp(uv - path * (float(i) / 8.0 - 0.5), 0.001, 0.999));
+  // A different offset per pixel turns the copies of a few samples into fine grain.
+  float grain = fract(52.9829189 * fract(dot(gl_FragCoord.xy, vec2(0.06711056, 0.00583715))));
+  vec4 sum = vec4(0.0);
+  for (int i = 0; i < 10; i++) {
+    float along = (float(i) + grain) / 10.0 - 0.5;
+    sum += texture2D(inputBuffer, clamp(uv - path * along, 0.001, 0.999));
   }
-  outputColor = sum / 9.0;
+  outputColor = sum / 10.0;
 }`,
       {
         attributes: EffectAttribute.DEPTH | EffectAttribute.CONVOLUTION,
@@ -130,7 +136,7 @@ export class Pipeline {
     if (this.blur && this.blurPass) {
       this.blurPass.enabled = blur > 0.02 && this.hasPrevious;
       this.blur.reproject.copy(this.viewProjection).invert().premultiply(this.previous);
-      this.blur.amount = (blur * 0.55 * (1 / 60)) / Math.max(dt, 1 / 240);
+      this.blur.amount = (blur * SHUTTER) / Math.max(dt, 1e-5);
     }
     this.composer.render(dt);
     this.previous.copy(this.viewProjection);

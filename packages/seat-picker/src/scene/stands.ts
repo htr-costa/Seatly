@@ -1,4 +1,4 @@
-import { rowHeight, rowOffset, type Venue } from "@seatly/venue-core";
+import { rowHeight, rowOffset, type TierConfig, type Venue } from "@seatly/venue-core";
 import { AdditiveBlending, Color, Vector4 } from "three";
 import { glslColor, type SharedUniforms } from "./glsl";
 import { sceneMaterial } from "./materials";
@@ -7,31 +7,98 @@ import { FASCIA_HEIGHT, outlineSamples, TREAD_DROP, type BowlShape, type Ring } 
 import { ribbonTexture } from "./signs";
 import { MeshBuilder, type ProfilePoint } from "./sweep";
 
-const CONCRETE = "#8a7a74";
+const CONCRETE = "#9a7d70";
 const STAIRS = "#d9bfae";
 const STAIR_WIDTH = 1.05;
 const RAIL_HEIGHT = 0.95;
-const DOOR = { width: 1.5, height: 2.1 };
+const DOOR = { width: 1.4, height: 2.1 };
+/** Height of the walls around an entrance above the rows beside them. */
+const UPSTAND = 0.55;
 
-/** Front wall, then one tread and one riser per row. */
-function terraceProfile(ring: Ring): ProfilePoint[] {
+/** An entrance cut into the rows of a section: a level floor that ends at a lit doorway. */
+type Entrance = {
+  tier: TierConfig;
+  rowFrom: number;
+  /** First row above the doorway. */
+  rowTo: number;
+  /** Perimeter range of the cut and its middle. */
+  from: number;
+  to: number;
+  middle: number;
+  /** Offsets of the open end and of the wall with the door. */
+  front: number;
+  back: number;
+  floor: number;
+  width: number;
+};
+
+function layoutEntrances(venue: Venue, shape: BowlShape): Entrance[] {
+  const out: Entrance[] = [];
+  for (const { tier } of shape.rings) {
+    const half = tier.rowDepth / 2;
+    for (const section of venue.config.sections) {
+      const o = section.opening;
+      if (section.tierId !== tier.id || !o) continue;
+      // The seats leave the gap in the middle of the arc at the opening's own offset.
+      const offset = rowOffset(tier, (o.rowFrom + o.rowTo - 1) / 2);
+      const { from, to } = section.span;
+      const arc =
+        shape.outline.arcLength(0, from, offset) + shape.outline.arcLength(from, to, offset) / 2;
+      const at = (d: number) => shape.outline.paramAtArc(arc + d, offset);
+      out.push({
+        tier,
+        rowFrom: o.rowFrom,
+        rowTo: o.rowTo,
+        from: at(-o.width / 2 + 0.1),
+        to: at(o.width / 2 - 0.1),
+        middle: at(0),
+        front: rowOffset(tier, o.rowFrom) + half,
+        back: rowOffset(tier, o.rowTo - 1) + half,
+        floor: rowHeight(tier, o.rowFrom) - TREAD_DROP,
+        width: o.width,
+      });
+    }
+  }
+  return out;
+}
+
+/** Front wall, then one tread and one riser per row; `cut` levels the rows of an entrance. */
+function terraceProfile(ring: Ring, cut?: Entrance): ProfilePoint[] {
   const { tier } = ring;
   const half = tier.rowDepth / 2;
   const profile: ProfilePoint[] = [[ring.front, ring.fasciaBottom]];
   for (let r = 0; r < tier.rowCount; r++) {
-    const o = rowOffset(tier, r);
+    if (cut && r > cut.rowFrom && r < cut.rowTo) continue;
     const y = rowHeight(tier, r) - TREAD_DROP;
-    profile.push([o - half, y], [o + half, y]);
+    profile.push([rowOffset(tier, r) - half, y]);
+    profile.push([cut && r === cut.rowFrom ? cut.back : rowOffset(tier, r) + half, y]);
   }
   return profile;
 }
 
-function terraces(part: Part, shape: BowlShape, shared: SharedUniforms): void {
+function terraces(
+  part: Part,
+  shape: BowlShape,
+  shared: SharedUniforms,
+  entrances: Entrance[],
+): void {
   const samples = outlineSamples(shape.config, 16, 2);
   const look = shape.config.presentation;
   for (const ring of shape.rings) {
-    const g = new MeshBuilder().sweep(shape.outline, samples, terraceProfile(ring)).build();
     const { tier } = ring;
+    const b = new MeshBuilder();
+    const run = (from: number, to: number, cut?: Entrance) => {
+      const inside = samples.filter((u) => u > from && u < to);
+      b.sweep(shape.outline, [from, ...inside, to], terraceProfile(ring, cut));
+    };
+    let cursor = 0;
+    for (const e of entrances) {
+      if (e.tier !== tier) continue;
+      run(cursor, e.from);
+      run(e.from, e.to, e);
+      cursor = e.to;
+    }
+    run(cursor, 1);
     const material = sceneMaterial({
       shared,
       uniforms: {
@@ -50,12 +117,18 @@ function terraces(part: Part, shape: BowlShape, shared: SharedUniforms): void {
   // Rows thinner than a few pixels melt into their average instead of shimmering.
   float blur = smoothstep(0.25, 0.9, fwidth(row));
   ao = mix(ao, 0.5, blur);
+  // The floor of an entrance lies deeper than the row it cuts through.
+  float pit = tread ? smoothstep(0.15, 0.4, uRing.z + floor(row) * uRing.w - vWorld.y) : 0.0;
   vec3 base = ${glslColor(CONCRETE, 0.8)} * (0.9 + 0.2 * noise2(vWorld.xz * 1.7));
   // From far above, gaps between chairs read as part of the seating color.
-  base = mix(base, uSeat * 1.5, mix(0.72, 0.25, uInside) * step(uRing.z - 0.05, vWorld.y));
-  color = base * stadiumLight(vWorld, vNormal, ao) * mix(0.5, 1.0, ao);`,
+  float seating = mix(0.85, 0.25, uInside) * step(uRing.z - 0.05, vWorld.y) * (1.0 - pit);
+  base = mix(base, uSeat * 1.5, seating);
+  ao = mix(ao, 0.3, pit);
+  color = base * stadiumLight(vWorld, vNormal, ao) * mix(0.5, 1.0, ao);
+  color = fromAbove(color, vWorld, normalize(vec3(vNormal.x, 1.5, vNormal.z)));
+  color += ${glslColor("#ffcf9f")} * pit * 0.10 * uInside;`,
     });
-    part.add(g, material);
+    part.add(b.build(), material);
   }
 }
 
@@ -115,65 +188,75 @@ function stairs(part: Part, venue: Venue, shape: BowlShape, shared: SharedUnifor
   part.add(b.build(), material);
 }
 
-/** Entrances cut into the sections: a concrete hood with a lit doorway facing the pitch. */
-function entrances(part: Part, venue: Venue, shape: BowlShape, shared: SharedUniforms): void {
+/** Side walls, the wall over the door and the doorway itself. The cut is open to the sky. */
+function entranceWalls(part: Part, shape: BowlShape, shared: SharedUniforms, all: Entrance[]) {
+  if (all.length === 0) return;
   const walls = new MeshBuilder();
-  const light = new MeshBuilder();
-  for (const { tier } of shape.rings) {
-    const half = tier.rowDepth / 2;
-    for (const section of venue.config.sections) {
-      const o = section.opening;
-      if (section.tierId !== tier.id || !o) continue;
-      // The seats leave the gap in the middle of the arc at the opening's own offset.
-      const middleOffset = rowOffset(tier, (o.rowFrom + o.rowTo - 1) / 2);
-      const { from, to } = section.span;
-      const arc =
-        shape.outline.arcLength(0, from, middleOffset) +
-        shape.outline.arcLength(from, to, middleOffset) / 2;
-      const u = shape.outline.paramAtArc(arc, middleOffset);
-      const n = shape.outline.normal(u);
-      const yaw = Math.atan2(-n.x, -n.z);
-      const front = rowOffset(tier, o.rowFrom) + half;
-      const back = rowOffset(tier, o.rowTo - 1) + half;
-      const floor = rowHeight(tier, o.rowFrom);
-      const top = rowHeight(tier, o.rowTo - 1) + 0.95;
-      const width = o.width - 0.3;
-      const place = (offset: number, lateral: number): [number, number] => {
-        const p = shape.outline.point(u, offset);
-        return [p.x - n.z * lateral, p.z + n.x * lateral];
-      };
-      const depth = back - front;
-      const doorHeight = Math.min(DOOR.height, top - floor - 0.3);
-      const jamb = (width - DOOR.width) / 2;
-      // Two side walls, the lintel over the door and the roof slab, leaving the doorway open.
-      for (const side of [-1, 1]) {
-        const [x, z] = place(front + depth / 2, (side * (width - jamb)) / 2);
-        walls.box([x, floor, z], [jamb, top - floor, depth], yaw);
-      }
-      const [lx, lz] = place(front + depth / 2, 0);
-      walls.box([lx, floor + doorHeight, lz], [DOOR.width, top - floor - doorHeight, depth], yaw);
-      // Bright corridor a little inside the opening.
-      const [dx, dz] = place(front + 0.55, 0);
-      light.box([dx, floor + 0.01, dz], [DOOR.width, doorHeight, 0.02], yaw);
+  const doors = new MeshBuilder();
+  for (const e of all) {
+    const n = shape.outline.normal(e.middle);
+    const { tier } = e;
+    const slope = tier.rowRise / tier.rowDepth;
+    // Upstand around the cut, following the rake of the rows.
+    const topAt = (offset: number) => e.floor + (offset - e.front) * slope + tier.rowRise + UPSTAND;
+    const at = (offset: number, lateral: number, y: number) => {
+      const p = shape.outline.point(e.middle, offset);
+      return walls.vertex(
+        p.x - n.z * lateral,
+        y,
+        p.z + n.x * lateral,
+        0,
+        1,
+        0,
+        e.back - offset,
+        y - e.floor,
+      );
+    };
+    const w = e.width / 2;
+    for (const side of [-1, 1] as const) {
+      const [a, b] = [side * (w - 0.2), side * w];
+      const corner = (offset: number, lateral: number) => [
+        at(offset, lateral, e.floor - 0.05),
+        at(offset, lateral, topAt(offset)),
+      ];
+      const [fa, fb] = [corner(e.front, a), corner(e.front, b)];
+      const [ba, bb] = [corner(e.back, a), corner(e.back, b)];
+      const quad = (i: number, j: number, k: number, l: number) =>
+        side === 1 ? walls.hardQuad(i, j, k, l) : walls.hardQuad(l, k, j, i);
+      quad(fa[0]!, ba[0]!, ba[1]!, fa[1]!);
+      quad(bb[0]!, fb[0]!, fb[1]!, bb[1]!);
+      quad(fb[0]!, fa[0]!, fa[1]!, fb[1]!);
+      quad(fa[1]!, ba[1]!, bb[1]!, fb[1]!);
     }
+    const yaw = Math.atan2(-n.x, -n.z);
+    const place = (offset: number): [number, number] => {
+      const p = shape.outline.point(e.middle, offset);
+      return [p.x, p.z];
+    };
+    const [x, z] = place(e.back - 0.05);
+    walls.box([x, e.floor, z], [e.width, topAt(e.back) - e.floor, 0.2], yaw);
+    const height = Math.min(DOOR.height, topAt(e.back) - e.floor - 0.35);
+    const [dx, dz] = place(e.back - 0.17);
+    doors.box([dx, e.floor + 0.01, dz], [DOOR.width, height, 0.02], yaw);
   }
-  if (walls.triangleCount === 0) return;
   part.add(
     walls.build(),
     sceneMaterial({
       shared,
       fragment: /* glsl */ `
-  vec3 base = ${glslColor("#5d4a44")};
-  color = base * stadiumLight(vWorld, vNormal, 0.8);`,
+  vec3 base = ${glslColor("#6a4b41")} * (vNormal.y > 0.5 ? 1.5 : 1.0);
+  // Light from the doorway washes the inner faces.
+  float wash = exp(-vUv.x * 0.8) * exp(-max(vUv.y - 1.6, 0.0) * 1.4);
+  color = base * (stadiumLight(vWorld, vNormal, 0.7) * 0.7 + vec3(1.0, 0.72, 0.5) * wash * 0.5 * uInside);`,
     }),
   );
   part.add(
-    light.build(),
+    doors.build(),
     sceneMaterial({
       shared,
       fragment: /* glsl */ `
-  float up = clamp(vUv.y / 2.1, 0.0, 1.0);
-  color = mix(${glslColor("#c98a5c")}, ${glslColor("#ffe6cc")}, up) * mix(0.55, 1.15, uInside);`,
+  float up = clamp(vUv.y / 2.0, 0.0, 1.0);
+  color = mix(${glslColor("#d99b6c")}, ${glslColor("#fff0dc")}, up) * mix(0.5, 1.15, uInside);`,
     }),
   );
 }
@@ -349,9 +432,10 @@ function rails(part: Part, shape: BowlShape, shared: SharedUniforms): void {
 /** Everything people sit in and walk on: terraces, stairs, entrances, boxes, ribbons, rails. */
 export function createStands(venue: Venue, shape: BowlShape, shared: SharedUniforms): Part {
   const part = new Part();
-  terraces(part, shape, shared);
+  const entrances = layoutEntrances(venue, shape);
+  terraces(part, shape, shared, entrances);
   stairs(part, venue, shape, shared);
-  entrances(part, venue, shape, shared);
+  entranceWalls(part, shape, shared, entrances);
   gaps(part, shape, shared);
   ribbons(part, shape, shared);
   rails(part, shape, shared);

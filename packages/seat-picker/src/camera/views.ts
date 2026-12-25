@@ -22,6 +22,8 @@ export const OVERVIEW_LIMITS = {
   zoom: [0.62, 1.25],
 } as const;
 export const SECTION_ZOOM = [0.3, 1.35] as const;
+/** How far below the middle of the section the camera aims, as a share of the view height. */
+const SECTION_DROP = 0.1;
 export const SEAT_LIMITS = {
   yaw: 125 * DEG,
   pitch: [-55 * DEG, 48 * DEG],
@@ -84,6 +86,7 @@ export function overviewPose(shape: BowlShape, aspect: number, orbit: OverviewOr
     pitch,
     fov: OVERVIEW_FOV,
     near: 4,
+    focus: distance,
   };
 }
 
@@ -136,9 +139,11 @@ export function sectionPose(
   const reach = clamp((1.4 - pan.zoom) / 1.1, 0.25, 1);
   const x = clamp(pan.x, -1, 1) * (frame.halfWidth * reach + 2);
   const y = clamp(pan.y, -1, 1) * (reach + 0.1);
+  // Aim below the middle: the boxes and the next ring belong in the picture, the sky does not.
+  const drop = SECTION_DROP * tallView * clamp(pan.zoom, 0, 1);
   const target: Vec3 = [
     frame.center.x + right.x * x + o.x * frame.halfDepth * y,
-    frame.center.y + 0.6 + frame.halfRise * y,
+    frame.center.y - drop + frame.halfRise * y,
     frame.center.z + right.z * x + o.z * frame.halfDepth * y,
   ];
   const horizontal = d * Math.cos(elevation);
@@ -147,7 +152,7 @@ export function sectionPose(
     target[1] + d * Math.sin(elevation),
     target[2] - o.z * horizontal,
   ];
-  return { position, ...lookAngles(position, target), fov: SECTION_FOV, near: 1 };
+  return { position, ...lookAngles(position, target), fov: SECTION_FOV, near: 1, focus: d };
 }
 
 /** The view of someone sitting in the seat, facing the center of play. */
@@ -163,9 +168,10 @@ export function seatPose(venue: Venue, seatIndex: number, look: SeatLook): Camer
   return {
     position,
     yaw: center.yaw + clamp(look.yaw, -SEAT_LIMITS.yaw, SEAT_LIMITS.yaw),
-    // Look a little above the pitch center so the far stand and the roof are in the picture.
-    pitch: clamp(center.pitch * 0.55 + look.pitch, SEAT_LIMITS.pitch[0], SEAT_LIMITS.pitch[1]),
+    // Look a little above the center spot, so the far stand is in the picture too.
+    pitch: clamp(center.pitch * 0.8 + look.pitch, SEAT_LIMITS.pitch[0], SEAT_LIMITS.pitch[1]),
     fov: clamp(look.fov, SEAT_LIMITS.fov[0], SEAT_LIMITS.fov[1]),
     near: 0.08,
+    focus: Math.hypot(...position),
   };
 }

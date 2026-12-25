@@ -48,7 +48,7 @@ export const HUD_CSS = `
 @keyframes seatly-cut { from { opacity: 1; } to { opacity: 0; } }
 
 .seatly-top { position: absolute; top: 28px; left: 36px; right: 36px; display: flex; justify-content: space-between; align-items: flex-start; gap: 24px; pointer-events: none; }
-.seatly-brand { margin: 0; font: 700 25px/28px var(--display); letter-spacing: 0.045em; text-transform: uppercase; }
+.seatly-brand { margin: 0; flex: none; white-space: nowrap; font: 700 25px/28px var(--display); letter-spacing: 0.045em; text-transform: uppercase; }
 .seatly-event { text-align: right; text-shadow: 0 1px 6px rgba(5, 7, 13, 0.85); }
 .seatly-teams { display: flex; justify-content: flex-end; align-items: center; gap: 8px; font-weight: 600; font-size: 15px; }
 .seatly-team { display: inline-flex; align-items: center; gap: 7px; }

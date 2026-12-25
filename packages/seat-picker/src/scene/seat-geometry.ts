@@ -129,8 +129,7 @@ export function buildSeatGeometry(detail: SeatDetail): BufferGeometry {
     return b.build();
   }
   shell(b, PROFILE, 6, 0.022, 0.045);
-  // Bracket: a beam under the pan bolted to the riser behind.
-  b.box([0, 0.3, -0.06], [0.05, 0.07, 0.34]);
-  b.box([0, 0, -0.2], [0.06, 0.34, 0.05]);
+  // Bracket: a blade under the pan bolted to the riser behind.
+  b.box([0, 0.2, -0.15], [0.045, 0.17, 0.4]);
   return b.build();
 }

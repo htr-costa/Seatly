@@ -1,7 +1,7 @@
 import type { Venue } from "@seatly/venue-core";
 import type { View } from "../interaction/store";
 import type { BowlShape } from "../scene/shape";
-import { clamp, DEG, lerp, nearestAngle, type CameraPose } from "./pose";
+import { clamp, DEG, forwardOf, lerp, nearestAngle, type CameraPose, type Vec3 } from "./pose";
 import {
   OVERVIEW_LIMITS,
   overviewPose,
@@ -17,8 +17,8 @@ const FLIGHT_BASE = 1.15;
 const FLIGHT_TURN = 0.45;
 /** Seconds for a drag to settle to about a third of the remaining distance. */
 const DAMPING = 0.09;
-/** Extra height in the middle of a flight, as a fraction of its horizontal length. */
-const LIFT = 0.05;
+/** Above 1, a descending camera flattens its view late. */
+const STEEP = 1.7;
 
 const easeInOut = (t: number) => (t < 0.5 ? 4 * t * t * t : 1 - (-2 * t + 2) ** 3 / 2);
 const smooth = (t: number) => {
@@ -191,12 +191,11 @@ export class CameraDirector {
           ? smooth(f.t / 0.62)
           : e;
     const a = f.from;
-    const distance = Math.hypot(to.position[0] - a.position[0], to.position[2] - a.position[2]);
-    const lift = f.kind === "cruise" ? Math.sin(Math.PI * e) * distance * LIFT : 0;
+    if (f.kind === "cruise") return cruise(a, to, f.t);
     return {
       position: [
         lerp(a.position[0], to.position[0], e),
-        lerp(a.position[1], to.position[1], e) + lift,
+        lerp(a.position[1], to.position[1], e),
         lerp(a.position[2], to.position[2], e),
       ],
       yaw: lerp(a.yaw, nearestAngle(to.yaw, a.yaw), turn),
@@ -204,6 +203,45 @@ export class CameraDirector {
       fov: lerp(a.fov, to.fov, e),
       // The nearest geometry decides: a flight that ends in a seat passes close to other seats.
       near: f.t >= 1 ? to.near : Math.min(a.near, to.near),
+      focus: lerp(a.focus, to.focus, e),
     };
   }
+}
+
+/** Point a pose looks at, `focus` meters ahead. */
+function focusPoint(p: CameraPose): Vec3 {
+  const f = forwardOf(p);
+  return [
+    p.position[0] + f[0] * p.focus,
+    p.position[1] + f[1] * p.focus,
+    p.position[2] + f[2] * p.focus,
+  ];
+}
+
+/**
+ * Glides from one focus point to another while turning around it, so the subject stays in the
+ * picture. The camera keeps its height until it is over the bowl: it never cuts through the roof.
+ */
+function cruise(a: CameraPose, b: CameraPose, t: number): CameraPose {
+  if (t >= 1) return { ...b, yaw: nearestAngle(b.yaw, a.yaw) };
+  const e = easeInOut(t);
+  const [p, q] = [focusPoint(a), focusPoint(b)];
+  const yaw = lerp(a.yaw, nearestAngle(b.yaw, a.yaw), e);
+  // The steeper end of the flight rules the middle.
+  const down = b.pitch > a.pitch;
+  const pitch = lerp(a.pitch, b.pitch, down ? e ** STEEP : 1 - (1 - e) ** STEEP);
+  const focus = a.focus * (b.focus / a.focus) ** e;
+  const f = forwardOf({ yaw, pitch });
+  return {
+    position: [
+      lerp(p[0], q[0], e) - f[0] * focus,
+      lerp(p[1], q[1], e) - f[1] * focus,
+      lerp(p[2], q[2], e) - f[2] * focus,
+    ],
+    yaw,
+    pitch,
+    fov: lerp(a.fov, b.fov, e),
+    near: Math.min(a.near, b.near),
+    focus,
+  };
 }

@@ -121,6 +121,8 @@ void main() {
   vec3 local = position;
   // Shape cues besides color: taken seats sit lower, chosen ones stand out.
   local.y *= mix(1.0, 0.7, focus * (1.0 - isFree));
+  // From above, rows close up into bands of color, so the name reads as letters and not as stripes.
+  local.xz *= mix(vec2(1.06, 1.45), vec2(1.0), uInside);
   local *= (1.0 + 0.12 * chosen) * (1.0 - hidden);
   vec3 world = turn(local) + aSeat.xyz;
   vec3 n = turn(normal);
@@ -133,6 +135,10 @@ void main() {
 
   // From above, rows blend into the air between them: calmer than the raw pattern.
   color *= mix(1.12, 1.0, uInside);
+
+  color = fromAbove(color, world, normalize(vec3(sin(aSeat.w), 1.5, cos(aSeat.w))));
+  // Brackets and undersides stay in the dark.
+  color *= mix(0.3, 1.0, smoothstep(0.28, 0.42, position.y));
 
   float form = 0.52 + 0.30 * ao + 0.22 * max(n.y, 0.0) + 0.10 * (seed - 0.5);
   vec3 isFreeColor = mix(${glslColor(FREE)}, ${glslColor(ACCESSIBLE, 1.5)}, aState.y) * form * 1.5;

@@ -8,6 +8,8 @@ export type CameraPose = {
   /** Vertical field of view, degrees. */
   fov: number;
   near: number;
+  /** Distance to what the view is about, meters; flights turn around that point. */
+  focus: number;
 };
 
 export const DEG = Math.PI / 180;

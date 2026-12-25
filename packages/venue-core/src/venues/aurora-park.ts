@@ -209,16 +209,16 @@ export const auroraPark: VenueConfig = {
   ],
   sections: [...lower, ...club, ...upper],
   presentation: {
-    seatColors: { lower: "#1f7f82", club: "#4a3d44", upper: "#1c6f74" },
-    mosaicColor: "#ffdcc2",
+    seatColors: { lower: "#20676d", club: "#43373d", upper: "#1d5b63" },
+    mosaicColor: "#f0d0b8",
     mosaic: {
       text: "AURORA",
       tierId: "upper",
       centerU: NORTH_CENTER,
       rows: { from: 5, to: 22 },
-      letterWidth: 11,
-      letterGap: 2.4,
-      strokeWidth: 3,
+      letterWidth: 12.4,
+      letterGap: 2.6,
+      strokeWidth: 3.5,
     },
     ribbon: ["WELCOME PORT HALDEN", "MATCHDAY 31", "AURORA FC", "NORTHERN LEAGUE", "TONIGHT 20:00"],
     boards: [

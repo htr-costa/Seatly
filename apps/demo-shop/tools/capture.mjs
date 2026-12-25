@@ -19,8 +19,8 @@ const { values: o } = parseArgs({
     size: { type: "string", default: "1440x900" },
     dpr: { type: "string", default: "1" },
     quality: { type: "string", default: "high" },
-    section: { type: "string", default: "318" },
-    seat: { type: "string", default: "318-R25-S8" },
+    section: { type: "string", default: "311" },
+    seat: { type: "string", default: "311-R25-S8" },
     /** Hides the interface. */
     clean: { type: "boolean", default: false },
   },
@@ -51,6 +51,7 @@ await page.addStyleTag({
   }`,
 });
 
+await page.mouse.move(width / 2, 1);
 const settled = () =>
   page.waitForFunction(
     () => document.querySelector(".seatly")?.getAttribute("data-settled") === "true",
@@ -68,13 +69,13 @@ const freeze = async (start, at) => {
   await call("setTimeScale", 0.25);
   await start();
   await page.waitForTimeout((at / 0.25) * 1000);
-  await call("setTimeScale", 0.004);
+  await call("setTimeScale", 0.04);
 };
 
 const steps = {
   async overview() {
     await call("showOverview");
-    await page.mouse.move(2, height / 2);
+    await page.mouse.move(width / 2, 1);
   },
   async hover() {
     await call("showOverview");

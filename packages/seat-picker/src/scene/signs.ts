@@ -37,22 +37,22 @@ export function ribbonTexture(messages: readonly string[]): { texture: Texture; 
   const height = 64;
   const width = 2048;
   const ctx = canvas(width, height);
-  const text = messages.map((m) => `${m}   ·   `).join("");
-  let natural = text.length * 22;
+  const text = messages.map((m) => `${m}     ·     `).join("");
+  let natural = text.length * 17;
   if (ctx) {
     ctx.fillStyle = "#000";
     ctx.fillRect(0, 0, width, height);
-    ctx.font = `600 50px ${FONT}`;
+    ctx.font = `600 38px ${FONT}`;
     ctx.textBaseline = "middle";
     ctx.fillStyle = "#fff";
     natural = ctx.measureText(text).width;
     ctx.save();
     ctx.scale(width / natural, 1);
-    ctx.fillText(text, 0, height / 2 + 3);
+    ctx.fillText(text, 0, height / 2 + 2);
     ctx.restore();
   }
   // The band is 1.2 m tall for 64 px; wider letters read better from across the pitch.
-  return { texture: toTexture(ctx, true), meters: (natural / height) * 1.2 * 1.35 };
+  return { texture: toTexture(ctx, true), meters: (natural / height) * 1.2 * 1.5 };
 }
 
 /** Advertising boards side by side, each 8 m by 1 m. */

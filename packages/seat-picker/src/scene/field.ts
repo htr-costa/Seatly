@@ -56,7 +56,7 @@ float box(vec2 p, vec2 b) {
   float wear = noise2(p * 0.09) * 0.6 + noise2(p * 0.45 + 9.0) * 0.4;
   float blades = noise2(p * 7.0) * 0.55 + noise2(p * vec2(23.0, 17.0)) * 0.45;
   blades = mix(blades, 0.5, smoothstep(0.05, 0.35, px));
-  vec3 grassColor = mix(${glslColor("#6f9420")}, ${glslColor("#94b52c")}, stripe);
+  vec3 grassColor = mix(${glslColor("#66871a")}, ${glslColor("#8caa22")}, stripe);
   grassColor *= (0.93 + 0.14 * cross * 0.5) * (0.86 + 0.24 * wear) * (0.8 + 0.4 * blades);
   ${
     football
@@ -64,7 +64,7 @@ float box(vec2 p, vec2 b) {
   // A line never gets thinner than a pixel: it fades instead of breaking up.
   float w = 0.07;
   float ink = smoothstep(w + px, w, line) * min(1.0, 2.2 * w / px + 0.25);
-  grassColor = mix(grassColor, vec3(0.86, 0.9, 0.78), ink * 0.92);`
+  grassColor = mix(grassColor, vec3(0.86, 0.9, 0.78), ink * 0.78);`
       : ""
   }
   // Uneven light of four corners of lamps, and a darker run-off.
@@ -73,7 +73,7 @@ float box(vec2 p, vec2 b) {
   grassColor *= mix(1.0, 0.55, smoothstep(0.2, 3.4, o));
   vec3 track = ${glslColor("#2a2d33")} * (0.8 + 0.3 * noise2(p * 3.0));
   grassColor = mix(grassColor, track, smoothstep(${(BOARD_OFFSET - 0.1).toFixed(2)}, ${(BOARD_OFFSET + 0.1).toFixed(2)}, o));
-  color = grassColor * stadiumLight(vWorld, vec3(0.0, 1.0, 0.0), 1.0) * light * mix(1.0, 0.92, uInside);`,
+  color = grassColor * stadiumLight(vWorld, vec3(0.0, 1.0, 0.0), 1.0) * light * mix(0.86, 0.9, uInside);`,
     }),
   );
 }
