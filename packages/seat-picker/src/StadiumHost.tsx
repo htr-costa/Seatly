@@ -5,7 +5,14 @@ import type { EventInfo, Venue } from "@seatly/venue-core";
 import { useEffect, useRef, type RefObject } from "react";
 import type { PerspectiveCamera } from "three";
 import { CameraDirector } from "./camera/director";
-import { forwardOf, projectToScreen, screenRay, type CameraPose, type Vec3 } from "./camera/pose";
+import {
+  clamp,
+  forwardOf,
+  projectToScreen,
+  screenRay,
+  type CameraPose,
+  type Vec3,
+} from "./camera/pose";
 import { attachPointerInput } from "./interaction/pointer-input";
 import type { InteractionStore, View } from "./interaction/store";
 import { isRealPointerMove, pointerOwnsHover, type InputMode } from "./keyboard/input-mode";
@@ -14,12 +21,17 @@ import { VenuePicker } from "./picking/raycast";
 import type { QualitySettings } from "./quality";
 import { Pipeline } from "./scene/pipeline";
 import { loadSignFont } from "./scene/signs";
-import { Stadium } from "./scene/stadium";
+import { Stadium, type Pace } from "./scene/stadium";
 
 /** The city fades into the night well before this. */
 const FAR = 2600;
 /** Longest wait for the sign font before drawing the signs with a fallback. */
 const FONT_WAIT_MS = 1200;
+/**
+ * Least time between two pictures while only the city moves. Up to 100 Hz every frame of the
+ * display gets one; a faster display would draw the same small cars again and again for nothing.
+ */
+const CALM_MS = 9.5;
 /** Longest step of the animation clock: slower frames play in slow motion instead of jumping. */
 const MAX_STEP = 0.1;
 
@@ -100,7 +112,9 @@ export function StadiumHost(props: StadiumHostProps) {
   const sceneRef = useRef<Scene | null>(null);
   const pipelineRef = useRef<Pipeline | null>(null);
   const pointer = useRef<{ x: number; y: number } | null>(null);
-  const idle = useRef(true);
+  /** What the last picture asked for, and the time of its frame. */
+  const pace = useRef<Pace>("rest");
+  const drawnAt = useRef(0);
   const timeScale = useRef(1);
   const sizeRef = useRef(size);
   sizeRef.current = size;
@@ -124,6 +138,11 @@ export function StadiumHost(props: StadiumHostProps) {
     store.hoverSeat(hit?.kind === "seat" ? hit.index : null);
     const pointed = section !== null || hit?.kind === "seat";
     gl.domElement.style.cursor = pointed ? "pointer" : "grab";
+  };
+  /** Draws with the very next frame: a canvas that changed its size is blank until then. */
+  const redraw = () => {
+    pace.current = "rest";
+    invalidate();
   };
   /** From now until the camera rests, `data-settled` is false. */
   const unsettle = () => {
@@ -215,14 +234,14 @@ export function StadiumHost(props: StadiumHostProps) {
     pipelineRef.current?.setSize(sizeRef.current.width, sizeRef.current.height);
     pipelineRef.current?.configure(settings);
     sceneRef.current?.stadium.setDetail(settings);
-    invalidate();
+    redraw();
   }, [gl, scene, camera, settings, invalidate]);
 
   useEffect(() => {
     gl.setSize(size.width, size.height, false);
     pipelineRef.current?.setSize(size.width, size.height);
     sceneRef.current?.director.setAspect(size.width / size.height);
-    invalidate();
+    redraw();
   }, [gl, size.width, size.height, invalidate]);
 
   useEffect(() => {
@@ -301,21 +320,29 @@ export function StadiumHost(props: StadiumHostProps) {
   }, [gl, store, invalidate]);
 
   // Priority 1 replaces the default render of the canvas.
-  useFrame((_, delta) => {
+  useFrame(() => {
     const s = sceneRef.current;
     const pipeline = pipelineRef.current;
     if (!s || !pipeline) return;
+    const before = pace.current;
+    // The time of the frame itself, without the jitter of a clock read somewhere inside it.
+    const now = Number(document.timeline.currentTime);
+    const interval = now - drawnAt.current;
+    if (before === "calm" && interval < CALM_MS) {
+      invalidate();
+      return;
+    }
+    drawnAt.current = now;
     const { width, height } = sizeRef.current;
-    const resumed = idle.current;
-    idle.current = false;
-    // After a rest the clock holds the whole pause: start again with one normal frame.
-    const dt = (resumed ? 1 / 60 : Math.min(Math.max(delta, 1e-4), MAX_STEP)) * timeScale.current;
+    // After a rest the interval is the whole pause: start again with one normal step.
+    const step = before === "rest" ? 1 / 60 : clamp(interval / 1000, 1e-4, MAX_STEP);
+    const dt = step * timeScale.current;
 
     const moving = dt > 0 && s.director.update(dt);
     const { view } = store.getState();
     if (view.kind !== "seat" && !s.director.flying) s.stadium.seats.setViewer(null);
     applyPose(camera, s.director.pose, width / height);
-    const live = s.stadium.update(camera, dt, !reducedMotion);
+    const wanted = s.stadium.update(camera, dt, !reducedMotion);
     const blur = reducedMotion ? 0 : s.director.speed;
     pipeline.render(Math.max(dt, 1e-5), blur, s.director.pose.focus);
 
@@ -332,15 +359,16 @@ export function StadiumHost(props: StadiumHostProps) {
       tag.style.visibility = at ? "visible" : "hidden";
     }
 
-    if (!resumed) latest.current.onFrame(delta * 1000);
+    // Only frames that follow each other tell how fast the device is.
+    if (before === "full") latest.current.onFrame(interval);
     const root = props.rootRef.current;
     const settled = String(!moving);
     if (root && root.dataset.settled !== settled) {
       root.dataset.settled = settled;
       if (!moving) pickAtRest();
     }
-    if (moving || live) invalidate();
-    else idle.current = true;
+    pace.current = moving ? "full" : wanted;
+    if (pace.current !== "rest") invalidate();
   }, 1);
 
   return null;

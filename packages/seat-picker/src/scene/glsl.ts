@@ -16,6 +16,8 @@ export type SharedUniforms = {
   uGlow: { value: number };
   /** LED ribbon scroll, meters. */
   uTicker: { value: number };
+  /** Clock of everything that moves outside, seconds. */
+  uTraffic: { value: number };
   /** Half length, half width, corner radius of the pitch outline. */
   uBowl: { value: Vector3 };
   /** Roof inner offset, roof outer offset, roof inner height. */
@@ -30,6 +32,7 @@ export function createSharedUniforms(shape: BowlShape): SharedUniforms {
     uRoof: { value: 0 },
     uGlow: { value: 1 },
     uTicker: { value: 0 },
+    uTraffic: { value: 0 },
     uBowl: {
       value: new Vector3(shape.halfLength, shape.halfWidth, shape.cornerRadius),
     },
@@ -45,14 +48,24 @@ export function glslColor(hex: string, scale = 1): string {
   return `vec3(${f(c.r)}, ${f(c.g)}, ${f(c.b)})`;
 }
 
+/** The sky low over the city, as seen from inside the bowl. */
+export const HORIZON = "#3f5d9c";
+
 export const COMMON = /* glsl */ `
 uniform float uInside;
 uniform float uRoof;
 uniform float uGlow;
 uniform float uTicker;
+uniform float uTraffic;
 uniform vec3 uBowl;
 uniform vec3 uRoofShape;
 uniform vec3 uEye;
+
+/**
+ * 1 outside, 0 inside the bowl, where the city is not drawn. Whatever still rises over the roof
+ * fades into the sky on the way in, instead of vanishing.
+ */
+float outside() { return 1.0 - smoothstep(0.90, 0.99, uInside); }
 
 float hash11(float p) { p = fract(p * 0.1031); p *= p + 33.33; p *= p + p; return fract(p); }
 float hash21(vec2 p) {

@@ -1,8 +1,8 @@
 import { auroraPark, generateVenue, type VenueConfig } from "@seatly/venue-core";
-import { InstancedBufferGeometry, Mesh, PerspectiveCamera } from "three";
+import { InstancedBufferGeometry, Mesh, PerspectiveCamera, type ShaderMaterial } from "three";
 import { describe, expect, it } from "vitest";
 import { buildSeatStates, nearestSeats } from "./seats";
-import { Stadium, TICKER_RUN, tickerSpeed } from "./stadium";
+import { CITY_RUN, paceAfter, Stadium, TICKER_RUN, type Pace } from "./stadium";
 
 /** A small bowl with none of the optional data. */
 const plain: VenueConfig = {
@@ -91,21 +91,66 @@ describe("Stadium", () => {
       stadium.touch();
       return stadium.update(camera, 0.016, true);
     };
-    expect(running(plain)).toBe(false);
+    expect(running(plain)).toBe("rest");
     // Without hospitality boxes the text runs on the highest ring.
-    expect(running(both)).toBe(true);
+    expect(running(both)).toBe("full");
   });
 });
 
-describe("tickerSpeed", () => {
+describe("the city outside", () => {
+  const { stadium } = build(auroraPark);
+  const above = new PerspectiveCamera();
+  above.position.set(-180, 312, -232);
+  const seated = new PerspectiveCamera();
+  seated.position.set(0, 3, 0);
+  let ground: Mesh | undefined;
+  stadium.group.traverse((o) => {
+    if (o instanceof Mesh && "aRect" in o.geometry.attributes) ground = o;
+  });
+  const clock = () => (ground!.material as ShaderMaterial).uniforms.uTraffic!.value as number;
+  /** Runs the scene for some seconds; returns how soon it wants to be drawn again. */
+  const run = (seconds: number, animate = true) => {
+    let pace: Pace = "rest";
+    for (let t = 0; t < seconds; t += 0.05) pace = stadium.update(above, 0.05, animate);
+    return pace;
+  };
+
+  it("moves for a while after an interaction, then rests", () => {
+    stadium.touch();
+    const start = clock();
+    // Small and far away: it needs no more frames than a common display shows.
+    expect(run(CITY_RUN)).toBe("calm");
+    expect(clock() - start).toBeCloseTo(CITY_RUN, 0);
+    expect(run(4)).toBe("rest");
+    const rested = clock();
+    expect(run(2)).toBe("rest");
+    expect(clock()).toBe(rested);
+  });
+
+  it("stands still for people who prefer less motion", () => {
+    stadium.touch();
+    const start = clock();
+    expect(run(1, false)).toBe("rest");
+    expect(clock()).toBe(start);
+  });
+
+  it("is not drawn from inside the bowl, where nobody can see it", () => {
+    stadium.update(seated, 0.05, true);
+    expect(ground!.parent!.visible).toBe(false);
+    stadium.update(above, 0.05, true);
+    expect(ground!.parent!.visible).toBe(true);
+  });
+});
+
+describe("paceAfter", () => {
   it("runs for a while after an interaction, then eases to a stop", () => {
-    expect(tickerSpeed(0)).toBe(1);
-    expect(tickerSpeed(TICKER_RUN)).toBe(1);
-    const easing = tickerSpeed(TICKER_RUN + 0.7);
+    expect(paceAfter(0, TICKER_RUN)).toBe(1);
+    expect(paceAfter(TICKER_RUN, TICKER_RUN)).toBe(1);
+    const easing = paceAfter(TICKER_RUN + 0.7, TICKER_RUN);
     expect(easing).toBeGreaterThan(0);
     expect(easing).toBeLessThan(1);
-    expect(tickerSpeed(TICKER_RUN + 5)).toBe(0);
-    expect(tickerSpeed(Infinity)).toBe(0);
+    expect(paceAfter(TICKER_RUN + 5, TICKER_RUN)).toBe(0);
+    expect(paceAfter(Infinity, CITY_RUN)).toBe(0);
   });
 });
 

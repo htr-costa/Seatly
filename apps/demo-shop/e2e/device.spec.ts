@@ -25,42 +25,75 @@ for (const quality of ["low", "medium", "high", "auto"]) {
   });
 }
 
-/** Counts draw calls from now on. */
-async function countDraws(page: Page): Promise<() => Promise<number>> {
+/** Counts drawn frames from now on. */
+async function countFrames(page: Page): Promise<() => Promise<number>> {
   await page.addInitScript(() => {
-    const w = window as unknown as { draws: number };
-    w.draws = 0;
+    const w = window as unknown as { drawn: Set<unknown> };
+    w.drawn = new Set();
     const proto = WebGL2RenderingContext.prototype;
     for (const name of ["drawElements", "drawElementsInstanced", "drawArrays"] as const) {
       const original = proto[name] as (...a: unknown[]) => void;
       (proto as unknown as Record<string, unknown>)[name] = function (...a: unknown[]) {
-        w.draws++;
+        // The same time for everything that is drawn in one frame.
+        w.drawn.add(document.timeline.currentTime);
         return original.apply(this, a);
       };
     }
   });
-  return () => page.evaluate(() => (window as unknown as { draws: number }).draws);
+  return () => page.evaluate(() => (window as unknown as { drawn: Set<unknown> }).drawn.size);
 }
 
-test("an idle scene stops drawing, the ribbon text included", async ({ page }) => {
-  const draws = await countDraws(page);
+test("an idle scene stops drawing, the city and the ribbon text included", async ({ page }) => {
+  const frames = await countFrames(page);
+  /** Something runs for a while after the last input, then eases to a stop. */
+  const comesToRest = async () => {
+    const moving = await frames();
+    await page.waitForTimeout(500);
+    expect(await frames()).toBeGreaterThan(moving + 5);
+    await page.evaluate(() => window.__seatly!.setTimeScale(8));
+    await page.waitForTimeout(3500);
+    const rested = await frames();
+    await page.waitForTimeout(1000);
+    expect(await frames()).toBe(rested);
+    await page.evaluate(() => window.__seatly!.setTimeScale(1));
+  };
+  await open(page);
+  await comesToRest();
+  await openSection(page, "311");
+  await comesToRest();
+});
+
+test("the city stands still for people who prefer less motion", async ({ browser }) => {
+  const page = await browser.newPage({ reducedMotion: "reduce" });
+  const frames = await countFrames(page);
   await open(page);
   await page.waitForTimeout(600);
-  const overview = await draws();
-  expect(overview).toBeGreaterThan(0);
+  const drawn = await frames();
+  expect(drawn).toBeGreaterThan(0);
   await page.waitForTimeout(1000);
-  expect(await draws()).toBe(overview);
+  expect(await frames()).toBe(drawn);
+  await page.close();
+});
 
-  await openSection(page, "311");
-  const moving = await draws();
-  await page.waitForTimeout(500);
-  // The ribbon runs for a few seconds after the last input, then eases to a stop.
-  expect(await draws()).toBeGreaterThan(moving);
-  await page.evaluate(() => window.__seatly!.setTimeScale(4));
-  await page.waitForTimeout(3000);
-  const rested = await draws();
+test("a fast display does not make the city draw more often", async ({
+  playwright,
+  baseURL,
+}, info) => {
+  const { channel, launchOptions } = info.project.use;
+  // As fast as the GPU can: hundreds of frames per second.
+  const uncapped = ["--disable-frame-rate-limit", "--disable-gpu-vsync"];
+  const args = [...(launchOptions?.args ?? []), ...uncapped];
+  const browser = await playwright.chromium.launch({ channel, args });
+  const page = await browser.newPage({ baseURL });
+  const frames = await countFrames(page);
+  await open(page);
+  await page.waitForTimeout(300);
+  const start = await frames();
   await page.waitForTimeout(1000);
-  expect(await draws()).toBe(rested);
+  const drawn = (await frames()) - start;
+  expect(drawn).toBeGreaterThan(10);
+  expect(drawn).toBeLessThan(120);
+  await browser.close();
 });
 
 test.describe("reduced motion", () => {
