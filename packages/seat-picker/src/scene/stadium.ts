@@ -75,8 +75,8 @@ export class Stadium {
     const fading = this.seats.update(camera.position, dt);
     this.sinceInteraction += dt;
     // From above the text is a few pixels tall: not worth keeping the GPU awake for.
-    const speed =
-      animate && this.shared.uInside.value > 0.5 ? tickerSpeed(this.sinceInteraction) : 0;
+    const readable = this.shape.textRing !== null && this.shared.uInside.value > 0.5;
+    const speed = animate && readable ? tickerSpeed(this.sinceInteraction) : 0;
     this.shared.uTicker.value += speed * TICKER_SPEED * dt;
     return fading || speed > 0;
   }

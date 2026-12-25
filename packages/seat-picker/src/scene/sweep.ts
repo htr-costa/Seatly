@@ -48,10 +48,15 @@ export class MeshBuilder {
    * Sweeps a profile along the outline over `samples` of the perimeter parameter. Seen from the
    * inside, the front faces are the ones the profile leaves on its left: walk inner to outer for
    * floors, upward for walls facing the pitch, and the reverse for ceilings and outer walls.
-   * uv.x is the arc length at the segment's own offset (meters), uv.y the distance along the
-   * profile (meters).
+   * uv.x is the arc length (meters) at `arcOffset`, or at each segment's own offset; uv.y is the
+   * distance along the profile (meters).
    */
-  sweep(outline: Outline, samples: readonly number[], profile: readonly ProfilePoint[]): this {
+  sweep(
+    outline: Outline,
+    samples: readonly number[],
+    profile: readonly ProfilePoint[],
+    arcOffset?: number,
+  ): this {
     let v = 0;
     for (let k = 0; k < profile.length - 1; k++) {
       const [oa, ya] = profile[k]!;
@@ -66,7 +71,7 @@ export class MeshBuilder {
         const a = outline.point(u, oa);
         const b = outline.point(u, ob);
         const n = outline.normal(u);
-        const arc = outline.arcLength(0, u, middle);
+        const arc = outline.arcLength(0, u, arcOffset ?? middle);
         const i = this.vertex(a.x, ya, a.z, n.x * out, up, n.z * out, arc, v);
         const j = this.vertex(b.x, yb, b.z, n.x * out, up, n.z * out, arc, v + length);
         if (previous) {

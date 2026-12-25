@@ -1,4 +1,4 @@
-import { Color, Vector2, Vector3, Vector4 } from "three";
+import { Color, Vector3 } from "three";
 import type { BowlShape } from "./shape";
 
 /**
@@ -17,23 +17,23 @@ export type SharedUniforms = {
   /** LED ribbon scroll, meters. */
   uTicker: { value: number };
   /** Half length, half width, corner radius of the pitch outline. */
-  uBowl: { value: Vector4 };
-  /** Roof inner offset, roof outer offset, roof inner height, parapet height. */
-  uRoofShape: { value: Vector4 };
+  uBowl: { value: Vector3 };
+  /** Roof inner offset, roof outer offset, roof inner height. */
+  uRoofShape: { value: Vector3 };
   uEye: { value: Vector3 };
 };
 
 export function createSharedUniforms(shape: BowlShape): SharedUniforms {
-  const { roof, parapet } = shape;
+  const { roof } = shape;
   return {
     uInside: { value: 0 },
     uRoof: { value: 0 },
     uGlow: { value: 1 },
     uTicker: { value: 0 },
     uBowl: {
-      value: new Vector4(shape.halfLength, shape.halfWidth, shape.cornerRadius, 0),
+      value: new Vector3(shape.halfLength, shape.halfWidth, shape.cornerRadius),
     },
-    uRoofShape: { value: new Vector4(roof.inner, roof.outer, roof.innerY, parapet.y) },
+    uRoofShape: { value: new Vector3(roof.inner, roof.outer, roof.innerY) },
     uEye: { value: new Vector3() },
   };
 }
@@ -45,15 +45,13 @@ export function glslColor(hex: string, scale = 1): string {
   return `vec3(${f(c.r)}, ${f(c.g)}, ${f(c.b)})`;
 }
 
-export const vec2 = (x = 0, y = 0) => new Vector2(x, y);
-
 export const COMMON = /* glsl */ `
 uniform float uInside;
 uniform float uRoof;
 uniform float uGlow;
 uniform float uTicker;
-uniform vec4 uBowl;
-uniform vec4 uRoofShape;
+uniform vec3 uBowl;
+uniform vec3 uRoofShape;
 uniform vec3 uEye;
 
 float hash11(float p) { p = fract(p * 0.1031); p *= p + 33.33; p *= p + p; return fract(p); }
@@ -80,12 +78,12 @@ float bowlOffset(vec2 p) {
 vec3 stadiumLight(vec3 p, vec3 n, float ao) {
   float o = bowlOffset(p.xz);
   vec3 center = normalize(vec3(-p.x, 0.0, -p.z) + vec3(0.0, 1e-3, 0.0));
-  float under = smoothstep(uRoofShape.x - 4.0, uRoofShape.y - 6.0, o);
+  float under = smoothstep(uRoofShape.x - 4.0, max(uRoofShape.y - 6.0, uRoofShape.x - 3.0), o);
   float bowl = smoothstep(-6.0, 6.0, o);
   // Floodlights reach a stand from across the pitch, and the pitch from every side.
   vec3 flood = normalize(center * 0.85 * bowl + vec3(0.0, 0.8, 0.0));
   float key = max(dot(n, flood), 0.0) * 0.85 + max(n.y, 0.0) * 0.15;
-  float reach = mix(1.0, mix(0.46, 0.36, uInside), smoothstep(4.0, uRoofShape.y - 4.0, o));
+  float reach = mix(1.0, mix(0.46, 0.36, uInside), smoothstep(4.0, max(uRoofShape.y - 4.0, 5.0), o));
   // Lamps under the roof fall on the back rows, from above and slightly behind.
   float lamp = max(dot(n, normalize(vec3(0.0, 1.0, 0.0) + center * 0.35)), 0.0);
   float warm = under * lamp * smoothstep(uRoofShape.z - 28.0, uRoofShape.z - 6.0, p.y);
@@ -109,7 +107,7 @@ vec3 fromAbove(vec3 color, vec3 p, vec3 rake) {
   float o = bowlOffset(p.xz);
   float gray = dot(color, vec3(0.3, 0.5, 0.2));
   vec3 cool = mix(color, gray * vec3(0.92, 1.05, 1.16), 0.42);
-  cool *= mix(1.24, 0.56, smoothstep(uRoofShape.x + 4.0, uRoofShape.y - 1.0, o));
+  cool *= mix(1.24, 0.56, smoothstep(uRoofShape.x + 4.0, max(uRoofShape.y - 1.0, uRoofShape.x + 5.0), o));
   // The roof edge lights the straight sides more than the corners.
   vec2 q = max(abs(p.xz) - (uBowl.xy - uBowl.z), 0.0);
   cool *= 1.0 - 0.34 * smoothstep(0.1, 0.9, 2.0 * min(q.x, q.y) / (q.x + q.y + 1.0));
@@ -121,7 +119,7 @@ vec3 fromAbove(vec3 color, vec3 p, vec3 rake) {
 /** Warm air under the floodlights: thickens with distance and height, only inside the bowl. */
 vec3 applyHaze(vec3 color, vec3 p) {
   float d = distance(p, uEye);
-  float h = smoothstep(6.0, uRoofShape.z, p.y);
+  float h = smoothstep(min(6.0, uRoofShape.z * 0.5), uRoofShape.z, p.y);
   float amount = uInside * (1.0 - exp(-max(d - 66.0, 0.0) * 0.0115)) * (0.08 + 0.60 * h);
   vec3 haze = mix(vec3(0.30, 0.22, 0.22), vec3(0.78, 0.55, 0.46), h);
   return mix(color, haze, amount);

@@ -29,6 +29,43 @@ describe("getBowlShape", () => {
     }
   });
 
+  it("starts the space under an overhanging ring behind the rows below it", () => {
+    const [low, , high] = auroraPark.tiers;
+    const over = getBowlShape({
+      ...auroraPark,
+      tiers: [low!, { ...high!, startOffset: 17, baseHeight: 14 }],
+    });
+    const [below, above] = over.rings as [(typeof over.rings)[0], (typeof over.rings)[0]];
+    expect(above.front).toBeLessThan(below.back);
+    expect(above.gap!.front).toBeCloseTo(below.back, 6);
+    expect(above.gap!.back).toBeGreaterThan(above.gap!.front + 1);
+  });
+
+  it("leaves out a space nobody fits in and closes the wall down to the ring below", () => {
+    const [low, , high] = auroraPark.tiers;
+    const step = getBowlShape({
+      ...auroraPark,
+      tiers: [low!, { ...high!, startOffset: 22, baseHeight: 9.1 }],
+    });
+    expect(step.rings[1]!.gap).toBeUndefined();
+    expect(step.rings[1]!.fasciaBottom).toBeLessThanOrEqual(step.rings[0]!.top);
+  });
+
+  it("runs the ribbon text on the hospitality ring, else on the top one, never on the lowest", () => {
+    expect(shape.textRing).toBe(2);
+    const bare = { ...auroraPark, presentation: undefined };
+    expect(getBowlShape({ ...bare, tiers: auroraPark.tiers.slice(0, 2) }).textRing).toBe(1);
+    expect(getBowlShape({ ...bare, tiers: auroraPark.tiers.slice(0, 1) }).textRing).toBeNull();
+  });
+
+  it("keeps the advertising boards between the pitch and the first row", () => {
+    expect(shape.boardOffset).toBeCloseTo(4.6, 6);
+    const [low] = auroraPark.tiers;
+    const tight = getBowlShape({ ...auroraPark, tiers: [{ ...low!, startOffset: 2 }] });
+    expect(tight.boardOffset).toBeGreaterThan(0);
+    expect(tight.boardOffset).toBeLessThan(tight.rings[0]!.front - 0.3);
+  });
+
   it("covers the top ring with the roof and keeps people under it", () => {
     const top = shape.rings.at(-1)!;
     expect(shape.roof.inner).toBeLessThan(top.front);

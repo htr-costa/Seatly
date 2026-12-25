@@ -24,7 +24,7 @@ const LAMP_RINGS = [
   { distance: 10, spacing: 15 },
   { distance: 31, spacing: 21 },
 ];
-/** Fades scenery into the night, by distance from the stadium. DESIGN.md --bg-night. */
+/** Fades scenery into the night, by distance from the stadium. Bluer than the page behind it. */
 const NIGHT = "#0b0f1a";
 
 /** Deterministic pseudo-random numbers, so the city is the same on every visit. */
@@ -171,7 +171,6 @@ function plaza(part: Part, shape: BowlShape, shared: SharedUniforms): void {
   float rim = smoothstep(0.80, 1.0, t + 0.16 * (cloud - 0.5));
   color = mix(color, ${glslColor("#0d0d16")}, rim);
   color = dither(color);`,
-      // Below the pitch plane's own height range there is nothing to fight with.
     }),
   );
 
@@ -243,7 +242,7 @@ varying vec2 vQuad;
 varying float vPower;
 void main() {
   float d = length(vQuad);
-  float core = smoothstep(0.36, 0.12, d) * 1.6;
+  float core = (1.0 - smoothstep(0.12, 0.36, d)) * 1.6;
   float halo = pow(max(0.0, 1.0 - d), 2.5) * 0.35;
   gl_FragColor = vec4(vec3(1.0, 0.84, 0.70) * (core + halo) * vPower, 1.0);
   #include <tonemapping_fragment>
@@ -391,7 +390,7 @@ void main() {
   vec2 inCell = abs(fract(grid) - 0.5);
   float px = max(fwidth(grid.x), fwidth(grid.y));
   // Soft edges and a modest peak: hard, bright dots would crawl and pulse while the camera turns.
-  float shape = smoothstep(0.24 + px * 0.95, 0.24 - px * 0.95, mix(length(inCell), max(inCell.x, inCell.y), 0.6));
+  float shape = 1.0 - smoothstep(0.24 - px * 0.95, 0.24 + px * 0.95, mix(length(inCell), max(inCell.x, inCell.y), 0.6));
   float r = hash21(cell + id * 7.31 + face.xz * 13.0);
   float busy = hash11(id * 1.7);
   float chance = roofTop ? 0.12 : 0.17 + 0.32 * busy * busy;

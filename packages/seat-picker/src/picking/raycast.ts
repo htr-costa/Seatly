@@ -88,7 +88,7 @@ export class VenuePicker {
         strip(
           around,
           [
-            [ring.gap.front, ring.gap.ceiling],
+            [ring.front, ring.gap.ceiling],
             [ring.gap.back, ring.gap.ceiling],
             [ring.gap.back, ring.gap.floor],
           ],

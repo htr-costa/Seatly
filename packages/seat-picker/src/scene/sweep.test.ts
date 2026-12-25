@@ -67,6 +67,23 @@ describe("MeshBuilder", () => {
     expect(uv.getY(uv.count - 1)).toBeCloseTo(2, 5);
   });
 
+  it("can measure along one offset, so cells line up across the segments of a profile", () => {
+    const profile: Array<[number, number]> = [
+      [10, 0],
+      [14, 0],
+      [14, 3],
+    ];
+    const uv = new MeshBuilder()
+      .sweep(shape.outline, samples, profile, 10)
+      .build()
+      .getAttribute("uv");
+    const perSegment = uv.count / 2;
+    for (let i = 0; i < perSegment; i++) {
+      expect(uv.getX(i)).toBeCloseTo(uv.getX(i + perSegment), 4);
+    }
+    expect(uv.getX(uv.count - 1)).toBeCloseTo(shape.outline.perimeter(10), 3);
+  });
+
   it("builds boxes and bars with outward faces", () => {
     const b = new MeshBuilder().box([1, 0, 2], [2, 3, 1], 0.7).bar([0, 0, 0], [1, 4, 2], 0.1);
     expect(b.triangleCount).toBe(12 + 8);

@@ -1,4 +1,4 @@
-import { DoubleSide, PlaneGeometry } from "three";
+import { DoubleSide } from "three";
 import { glslColor, type SharedUniforms } from "./glsl";
 import { sceneMaterial } from "./materials";
 import { Part } from "./part";
@@ -9,7 +9,6 @@ import { MeshBuilder } from "./sweep";
 /** Mowing bands along the length of a football pitch. */
 const BANDS = 18;
 const GOAL = { width: 7.32, height: 2.44, depth: 2 };
-const BOARD_OFFSET = 4.6;
 const BOARD_HEIGHT = 1;
 
 /** FIFA markings as distances to their center lines, meters. Reads `p`, sets `line`. */
@@ -30,13 +29,18 @@ const FOOTBALL_LINES = /* glsl */ `
 `;
 
 function grass(part: Part, shape: BowlShape, shared: SharedUniforms): void {
-  const first = shape.rings[0]!;
-  const size = [shape.halfLength + first.front + 0.5, shape.halfWidth + first.front + 0.5] as const;
-  const g = new PlaneGeometry(size[0] * 2, size[1] * 2);
-  g.rotateX(-Math.PI / 2);
+  // A fan that ends just behind the front wall of the stands, whatever the corners are like.
+  const edge = shape.rings[0]!.front + 0.5;
+  const g = new MeshBuilder();
+  const center = g.vertex(0, 0, 0, 0, 1, 0);
+  const rim = outlineSamples(shape.config, 16).map((u) => {
+    const p = shape.outline.point(u, edge);
+    return g.vertex(p.x, 0, p.z, 0, 1, 0);
+  });
+  for (let i = 1; i < rim.length; i++) g.triangle(center, rim[i]!, rim[i - 1]!);
   const football = shape.config.sport === "football";
   part.add(
-    g,
+    g.build(),
     sceneMaterial({
       shared,
       header: /* glsl */ `
@@ -63,7 +67,7 @@ float box(vec2 p, vec2 b) {
       ? `${FOOTBALL_LINES}
   // A line never gets thinner than a pixel: it fades instead of breaking up.
   float w = 0.07;
-  float ink = smoothstep(w + px, w, line) * min(1.0, 2.2 * w / px + 0.25);
+  float ink = (1.0 - smoothstep(w, w + px, line)) * min(1.0, 2.2 * w / px + 0.25);
   grassColor = mix(grassColor, vec3(0.86, 0.9, 0.78), ink * 0.78);`
       : ""
   }
@@ -72,7 +76,7 @@ float box(vec2 p, vec2 b) {
   float light = mix(1.18, 0.78, smoothstep(0.15, 1.05, r));
   grassColor *= mix(1.0, 0.55, smoothstep(0.2, 3.4, o));
   vec3 track = ${glslColor("#2a2d33")} * (0.8 + 0.3 * noise2(p * 3.0));
-  grassColor = mix(grassColor, track, smoothstep(${(BOARD_OFFSET - 0.1).toFixed(2)}, ${(BOARD_OFFSET + 0.1).toFixed(2)}, o));
+  grassColor = mix(grassColor, track, smoothstep(${(shape.boardOffset - 0.1).toFixed(2)}, ${(shape.boardOffset + 0.1).toFixed(2)}, o));
   color = grassColor * stadiumLight(vWorld, vec3(0.0, 1.0, 0.0), 1.0) * light * mix(0.86, 0.9, uInside);`,
     }),
   );
@@ -153,7 +157,7 @@ function boards(part: Part, shape: BowlShape, shared: SharedUniforms): void {
   const { texture, meters } = boardsTexture(list);
   part.own(texture);
   const samples = outlineSamples(shape.config, 6, 1);
-  const o = BOARD_OFFSET;
+  const o = shape.boardOffset;
   const loops = Math.max(1, Math.round(shape.outline.perimeter(o) / meters));
   part.add(
     new MeshBuilder()

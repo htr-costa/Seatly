@@ -14,6 +14,10 @@ export const FASCIA_HEIGHT = 1.5;
 const HOSPITALITY_HEIGHT = 2.8;
 const HOSPITALITY_DEPTH = 5;
 const CONCOURSE_DEPTH = 4;
+/** Rings closer than this in height share a wall: nobody could stand in between. */
+const MIN_GAP_HEIGHT = 1;
+/** Advertising boards: distance from the pitch, less when the stands come closer. */
+const BOARD_OFFSET = 4.6;
 /** Flat walkway behind the last row of the top ring. */
 const BACK_WALK = 1;
 const ROOF_CLEARANCE = 6.4;
@@ -28,6 +32,7 @@ const PARAPET_RISE = 1.4;
 /** What fills the space between a ring and the one below it. */
 export type Gap = {
   kind: "hospitality" | "concourse";
+  /** Open side: under the front of the ring, or behind the rows below when the ring hangs over. */
   front: number;
   back: number;
   floor: number;
@@ -44,7 +49,7 @@ export type Ring = {
   top: number;
   /** Lower edge of the front wall. */
   fasciaBottom: number;
-  /** Space under this ring; absent for the lowest one. */
+  /** Space under this ring; absent for the lowest one and where there is no room for it. */
   gap?: Gap;
 };
 
@@ -60,6 +65,10 @@ export type BowlShape = {
   cornerRadius: number;
   /** Lowest ring first. */
   rings: Ring[];
+  /** Index of the ring whose ribbon shows text; the lowest ring has no ribbon. */
+  textRing: number | null;
+  /** Distance of the advertising boards from the pitch. */
+  boardOffset: number;
   roof: { inner: number; outer: number; innerY: number; outerY: number };
   /** Top of the outer wall. */
   parapet: { inner: number; outer: number; y: number };
@@ -84,21 +93,24 @@ export function getBowlShape(config: VenueConfig): BowlShape {
       fasciaBottom: i === 0 ? 0 : bottom - FASCIA_HEIGHT,
     };
     const below = tiers[i - 1];
-    if (below) {
-      const belowTop = rowHeight(below, below.rowCount - 1);
-      const isHospitality = hospitality?.tierId === tier.id;
-      const ceiling = ring.fasciaBottom;
-      const floor = Math.max(belowTop, isHospitality ? ceiling - HOSPITALITY_HEIGHT : belowTop);
-      ring.gap = {
-        kind: isHospitality ? "hospitality" : "concourse",
-        front,
-        back: front + (isHospitality ? HOSPITALITY_DEPTH : CONCOURSE_DEPTH),
-        floor: Math.min(floor, ceiling),
-        ceiling,
-      };
+    if (!below) return ring;
+    const belowTop = rowHeight(below, below.rowCount - 1);
+    const ceiling = ring.fasciaBottom;
+    if (ceiling - belowTop < MIN_GAP_HEIGHT) {
+      return { ...ring, fasciaBottom: Math.min(ceiling, belowTop) };
     }
+    const isHospitality = hospitality?.tierId === tier.id;
+    const open = Math.max(front, rowOffset(below, below.rowCount - 1) + below.rowDepth / 2);
+    ring.gap = {
+      kind: isHospitality ? "hospitality" : "concourse",
+      front: open,
+      back: open + (isHospitality ? HOSPITALITY_DEPTH : CONCOURSE_DEPTH),
+      floor: isHospitality ? Math.max(belowTop, ceiling - HOSPITALITY_HEIGHT) : belowTop,
+      ceiling,
+    };
     return ring;
   });
+  const boxes = rings.findIndex((r) => r.gap?.kind === "hospitality");
   const top = rings[rings.length - 1]!;
   const outer = top.back + BACK_WALK;
   const outerY = top.top + ROOF_CLEARANCE;
@@ -109,6 +121,8 @@ export function getBowlShape(config: VenueConfig): BowlShape {
     halfWidth: config.pitch.width / 2,
     cornerRadius: config.cornerRadius,
     rings,
+    textRing: boxes > 0 ? boxes : rings.length > 1 ? rings.length - 1 : null,
+    boardOffset: Math.min(BOARD_OFFSET, rings[0]!.front * 0.6),
     roof: { inner: top.front - ROOF_REACH, outer, innerY: outerY + ROOF_RISE, outerY },
     parapet: { inner: outer, outer: outer + PARAPET_WIDTH, y: outerY + PARAPET_RISE },
     // Above the line from the last row to the opposite one, so the board hides no seat and no grass.

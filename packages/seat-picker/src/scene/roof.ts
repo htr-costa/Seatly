@@ -17,6 +17,7 @@ import { MeshBuilder } from "./sweep";
 const TRUSS_SPACING = 8.5;
 const TRUSS_DEPTH = 2.6;
 const TRUSS_WEBS = 6;
+const RING_SPACING = 7;
 
 /** Screen-door fade: the roof appears as the camera drops below it, without sorting. */
 const FADE = /* glsl */ `if (hash21(gl_FragCoord.xy + 7.0) >= uRoof) discard;`;
@@ -52,7 +53,7 @@ export function createRoof(
   float across = (o - uRoofShape.x) / (uRoofShape.y - uRoofShape.x);
   float ribs = smoothstep(0.46, 0.5, abs(fract(vUv.x / 2.1) - 0.5));
   // Pools of lamp light on the panels, stronger toward the back wall.
-  float rows = pow(0.5 + 0.5 * cos((o - ${(roof.inner + 5).toFixed(2)}) * 6.2832 / 7.0), 3.0);
+  float rows = pow(max(0.5 + 0.5 * cos((o - ${(roof.inner + 5).toFixed(2)}) * 6.2832 / 7.0), 0.0), 3.0);
   color = ${glslColor("#6b564c")} * (0.10 + 0.55 * across * across + 0.35 * rows) * (1.0 - 0.45 * ribs);
   color += ${glslColor("#ffcaa0")} * 0.05 * across;`,
     }),
@@ -69,7 +70,7 @@ export function createRoof(
     sceneMaterial({
       shared,
       fragment: /* glsl */ `${FADE}
-  color = ${glslColor("#241c1c")} + ${glslColor("#ffd9b4")} * smoothstep(0.35, 0.0, vUv.y) * 0.5;`,
+  color = ${glslColor("#241c1c")} + ${glslColor("#ffd9b4")} * (1.0 - smoothstep(0.0, 0.35, vUv.y)) * 0.5;`,
     }),
   );
 
@@ -121,7 +122,7 @@ export function createRoof(
     }
   }
   // Rings that tie the trusses together.
-  for (const offset of [roof.inner + 7, roof.inner + 14, roof.inner + 20]) {
+  for (let offset = roof.inner + RING_SPACING; offset < roof.outer - 4; offset += RING_SPACING) {
     const y = heightAt(offset) - 0.9;
     steel.sweep(outline, samples, [
       [offset + 0.1, y],
@@ -168,8 +169,9 @@ function lamps(
     }
   };
   ring(roof.inner + 0.3, 1.9, 0.5, 2.1, 2.2);
-  ring(roof.inner + 8, 5.2, 1.5, 1.5, 0.8);
-  ring(roof.inner + 15, 5.2, 1.9, 1.5, 0.8);
+  for (const offset of [roof.inner + 8, roof.inner + 15]) {
+    if (offset < roof.outer - 5) ring(offset, 5.2, 1.3 + 0.026 * (offset - roof.inner), 1.5, 0.8);
+  }
   ring(roof.outer - 2.2, 4.25, 2.2, 1.7, 0.9);
   const quad = part.own(new PlaneGeometry(2, 2));
   const g = part.own(new InstancedBufferGeometry());
@@ -205,9 +207,9 @@ varying vec2 vQuad;
 varying float vPower;
 void main() {
   float d = length(vQuad);
-  float core = smoothstep(0.13, 0.06, d) * 7.0;
+  float core = (1.0 - smoothstep(0.06, 0.13, d)) * 7.0;
   float halo = pow(max(0.0, 1.0 - d), 3.0) * 0.95;
-  vec3 color = mix(vec3(1.0, 0.62, 0.36), vec3(1.0, 0.90, 0.76), smoothstep(0.30, 0.0, d));
+  vec3 color = mix(vec3(1.0, 0.62, 0.36), vec3(1.0, 0.90, 0.76), 1.0 - smoothstep(0.0, 0.30, d));
   gl_FragColor = vec4(color * (core + halo) * vPower, 1.0);
   #include <tonemapping_fragment>
   #include <colorspace_fragment>
@@ -239,7 +241,7 @@ function glowCurtain(part: Part, shape: BowlShape, shared: SharedUniforms): void
       fragment: /* glsl */ `
   float y = (vUv.y - ${reach.toFixed(1)}) / ${reach.toFixed(1)};
   float band = exp(-y * y * 34.0) * 0.95 + exp(-y * y * 4.5) * 0.34;
-  band *= smoothstep(1.0, 0.75, abs(y));
+  band *= 1.0 - smoothstep(0.75, 1.0, abs(y));
   float far = smoothstep(62.0, 125.0, distance(vWorld, uEye));
   float ripple = 0.86 + 0.14 * sin(vUv.x * 0.55);
   color = vec3(1.0, 0.70, 0.50) * band * ripple * far * uRoof * uGlow;`,

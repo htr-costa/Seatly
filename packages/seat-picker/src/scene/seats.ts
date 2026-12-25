@@ -26,8 +26,7 @@ const SELECTED = "#3b82f6";
 const OUTLINE = "#e6f0ff";
 const DEFAULT_SEAT = "#1f7f82";
 
-/** Values of the fourth state byte. */
-const PLAIN = 0;
+/** Values of the fourth state byte; 0 is a plain seat. */
 const CHOSEN = 128;
 const HIDDEN = 255;
 
@@ -76,6 +75,15 @@ const PLACE = /* glsl */ `
 attribute vec4 aSeat;
 attribute vec4 aState;
 
+/**
+ * From above, rows close up into bands of color, so the name reads as letters and not as stripes.
+ * A chosen chair stands out by its size too.
+ */
+vec3 swell(vec3 v, float chosen) {
+  v.xz *= mix(vec2(1.13, 1.45), vec2(1.0), uInside);
+  return v * (1.0 + 0.12 * chosen);
+}
+
 /** Seat frame to world: yaw about y, then the seat position. */
 vec3 turn(vec3 v) {
   float s = sin(aSeat.w);
@@ -121,9 +129,7 @@ void main() {
   vec3 local = position;
   // Shape cues besides color: taken seats sit lower, chosen ones stand out.
   local.y *= mix(1.0, 0.7, focus * (1.0 - isFree));
-  // From above, rows close up into bands of color, so the name reads as letters and not as stripes.
-  local.xz *= mix(vec2(1.13, 1.45), vec2(1.0), uInside);
-  local *= (1.0 + 0.12 * chosen) * (1.0 - hidden);
+  local = swell(local, chosen) * (1.0 - hidden);
   vec3 world = turn(local) + aSeat.xyz;
   vec3 n = turn(normal);
   if (dot(n, uEye - world) < 0.0) n = -n;
@@ -145,7 +151,7 @@ void main() {
   float show = max(focus, hover);
   vec3 state = mix(color * mix(0.42, 0.8, hover * (1.0 - focus)), isFreeColor, isFree);
   color = mix(color, state, show);
-  color = mix(color, ${glslColor(SELECTED)} * form * 2.2, chosen);
+  color = mix(color, ${glslColor(SELECTED)} * form * 1.4, chosen);
 
   vColor = applyHaze(color, world);
   gl_Position = projectionMatrix * viewMatrix * vec4(world, 1.0);
@@ -426,8 +432,11 @@ export class SeatField {
 ${COMMON_VERTEX}
 ${PLACE.replace("attribute vec4 aState;", "")}
 void main() {
-  vec3 center = vec3(0.0, 0.5, 0.0);
-  vec3 local = center + (position - center) * 1.12 + normal * 0.035;
+  // The chosen chair itself, grown about its middle: the shell shows on the sides, above and below.
+  vec3 center = vec3(0.0, 0.69, -0.05);
+  // A centimeter or two up close, and never less than a line on the screen.
+  float width = max(0.03, distance(uEye, aSeat.xyz) * 0.0014);
+  vec3 local = center + (swell(position, 1.0) - center) * (1.0 + width / 0.27);
   vec3 world = turn(local) + aSeat.xyz;
   gl_Position = projectionMatrix * viewMatrix * vec4(world, 1.0);
 }
@@ -467,5 +476,3 @@ function instanced(shape: BufferGeometry, count: number): InstancedBufferGeometr
   g.instanceCount = count;
   return g;
 }
-
-export const SEAT_STATE = { PLAIN, CHOSEN, HIDDEN };
