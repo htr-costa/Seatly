@@ -15,6 +15,10 @@ export class MeshBuilder {
     return this.index.length / 3;
   }
 
+  get vertexCount(): number {
+    return this.positions.length / 3;
+  }
+
   vertex(x: number, y: number, z: number, nx: number, ny: number, nz: number, u = 0, v = 0) {
     this.positions.push(x, y, z);
     this.normals.push(nx, ny, nz);

@@ -3,6 +3,7 @@
  *
  *   node apps/demo-shop/tools/capture.mjs --out <dir> [--url http://localhost:3100]
  *     [--shots overview,hover,section,...] [--size 1440x900] [--dpr 1] [--quality high] [--clean]
+ *     [--still]
  *
  * It drives the picker through `window.__seatly` (`?debug=1`) on the real GPU.
  */
@@ -23,6 +24,8 @@ const { values: o } = parseArgs({
     seat: { type: "string", default: "311-R25-S8" },
     /** Hides the interface. */
     clean: { type: "boolean", default: false },
+    /** Nothing moves on its own, so two runs give the same picture. Flights become cuts, too. */
+    still: { type: "boolean", default: false },
   },
 });
 const [width, height] = o.size.split("x").map(Number);
@@ -38,6 +41,7 @@ const page = await browser.newPage({
   deviceScaleFactor: Number(o.dpr),
   isMobile: width < 600,
   hasTouch: width < 600,
+  reducedMotion: o.still ? "reduce" : "no-preference",
 });
 page.on("console", (m) => {
   if (m.type() === "error" || m.type() === "warning") console.log(`[${m.type()}]`, m.text());

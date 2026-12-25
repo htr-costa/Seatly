@@ -12,6 +12,7 @@ import {
   HalfFloatType,
   Matrix4,
   Uniform,
+  WebGLRenderTarget,
   type PerspectiveCamera,
   type Scene,
   type WebGLRenderer,
@@ -85,12 +86,30 @@ export class Pipeline {
   private readonly previous = new Matrix4();
   private hasPrevious = false;
   private size: [number, number] = [1, 1];
+  /** Stands for the composer while compiling: any target makes the shaders write linear colors. */
+  private readonly offscreen = new WebGLRenderTarget(1, 1);
 
   constructor(
     private readonly gl: WebGLRenderer,
     private readonly scene: Scene,
     private readonly camera: PerspectiveCamera,
   ) {}
+
+  /** Whether the next frame with these settings would use the shaders of the last one. */
+  drawsLike(settings: QualitySettings): boolean {
+    return settings.effects === (this.composer !== null);
+  }
+
+  /**
+   * Compiles all shaders the scene needs with these settings, side by side and without blocking
+   * the page. A frame drawn before that waits for them one after the other.
+   */
+  compile(settings: QualitySettings): Promise<unknown> {
+    this.gl.setRenderTarget(settings.effects ? this.offscreen : null);
+    const compiled = this.gl.compileAsync(this.scene, this.camera);
+    this.gl.setRenderTarget(null);
+    return compiled;
+  }
 
   configure(settings: QualitySettings): void {
     this.composer?.dispose();
@@ -163,5 +182,6 @@ export class Pipeline {
   dispose(): void {
     this.composer?.dispose();
     this.composer = null;
+    this.offscreen.dispose();
   }
 }
