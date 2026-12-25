@@ -17,12 +17,12 @@ import { MeshBuilder } from "./sweep";
 
 /** Horizontal light bands of the facade: height as a fraction of the wall. */
 const FACADE_BANDS = [0.2, 0.42, 0.64];
-const PLAZA_WIDTH = 46;
+const PLAZA_WIDTH = 52;
 const CITY_RADIUS = 820;
 /** Lamp post rings of the plaza: distance from the facade and spacing, meters. */
 const LAMP_RINGS = [
   { distance: 10, spacing: 15 },
-  { distance: 31, spacing: 21 },
+  { distance: 35, spacing: 21 },
 ];
 /** Fades scenery into the night, by distance from the stadium. Bluer than the page behind it. */
 const NIGHT = "#0b0f1a";
@@ -64,11 +64,11 @@ function facade(part: Part, shape: BowlShape, shared: SharedUniforms): void {
     const from = i === 0 ? 0 : FACADE_BANDS[i - 1]!;
     return `if (h > ${(from + 0.03).toFixed(3)} && h < ${(b - 0.015).toFixed(3)}) {
     float t = (h - ${from.toFixed(3)}) / ${(b - from).toFixed(3)};
-    floors = ${(1 - i * 0.3).toFixed(2)} * (0.35 + 0.75 * t) * (0.45 + 0.75 * hash21(vec2(bay, ${i.toFixed(1)})));
+    floors = ${(1 - i * 0.3).toFixed(2)} * (0.35 + 0.75 * t) * (0.12 + 1.2 * pow(hash21(vec2(bay, ${i.toFixed(1)})), 1.6));
   }`;
   }).join("\n  ")}
   vec3 shell = ${glslColor("#141217")} * (0.7 + 0.5 * (1.0 - h));
-  color = shell + ${glslColor("#d9905f")} * floors * (1.0 - slat * 0.85) * 0.6;
+  color = shell + ${glslColor("#d9905f")} * floors * (1.0 - slat * 0.9) * 0.7;
   color += ${glslColor("#c07a66")} * 0.10 * exp(-max(vWorld.y, 0.0) * 0.12);`,
     }),
   );
@@ -78,10 +78,10 @@ function facade(part: Part, shape: BowlShape, shared: SharedUniforms): void {
     const y = b * parapet.y;
     const o = offsetAt(y);
     ledges.sweep(shape.outline, samples, [
-      [o - 0.1, y + 0.6],
-      [o + 1.3, y + 0.6],
-      [o + 1.3, y - 0.3],
-      [o - 0.1, y - 0.3],
+      [o - 0.1, y + 0.7],
+      [o + 1.3, y + 0.7],
+      [o + 1.3, y - 0.5],
+      [o - 0.1, y - 0.5],
     ]);
   }
   part.add(
@@ -91,7 +91,7 @@ function facade(part: Part, shape: BowlShape, shared: SharedUniforms): void {
       haze: false,
       fragment: /* glsl */ `
   float edge = step(abs(vNormal.y), 0.5);
-  color = mix(${glslColor("#221c20")}, ${glslColor("#ffe2c6")} * 2.8, edge);
+  color = mix(${glslColor("#221c20")}, ${glslColor("#ffc99c")} * 3.4, edge);
   if (vNormal.y < -0.5) color = ${glslColor("#e39a68")} * 0.5;`,
     }),
   );
@@ -158,17 +158,17 @@ function plaza(part: Part, shape: BowlShape, shared: SharedUniforms): void {
   float t = (o - ${shape.parapet.outer.toFixed(3)}) / ${PLAZA_WIDTH.toFixed(1)};
   float cloud = noise2(vWorld.xz * 0.035) * 0.65 + noise2(vWorld.xz * 0.11 + 4.0) * 0.35;
   // Large dark patches, as if low cloud drifted over the square.
-  vec3 stone = ${glslColor("#8a6b80")} * mix(0.22, 1.12, smoothstep(0.28, 0.66, cloud));
+  vec3 stone = ${glslColor("#8a657e")} * mix(0.26, 1.15, smoothstep(0.30, 0.62, cloud));
   float joints = smoothstep(0.93, 1.0, abs(fract(o / 5.2) - 0.5) * 2.0);
   joints *= 1.0 - smoothstep(0.1, 0.4, fwidth(o / 5.2));
   // Light spilling from the facade, then from the lamps.
-  float spill = exp(-max(t, 0.0) * 5.0);
-  color = stone * (0.30 + 0.34 * pools) * (1.0 - 0.25 * joints);
-  color += ${glslColor("#e0906e")} * (0.42 * spill * (0.35 + 0.65 * cloud) + 0.10 * pools * pools);
+  float spill = exp(-max(t, 0.0) * 3.2);
+  color = stone * (0.36 + 0.36 * pools) * (1.0 - 0.25 * joints);
+  color += ${glslColor("#e5835a")} * (0.62 * spill * smoothstep(0.25, 0.65, cloud) + 0.13 * pools * pools);
   // Contact shadow at the foot of the wall.
   color *= 0.45 + 0.55 * smoothstep(-2.4, 1.6, o - ${shape.parapet.outer.toFixed(3)});
   // The square melts into the dark ring road.
-  float rim = smoothstep(0.80, 1.0, t + 0.16 * (cloud - 0.5));
+  float rim = smoothstep(0.90, 0.98, t + 0.05 * (cloud - 0.5));
   color = mix(color, ${glslColor("#0d0d16")}, rim);
   color = dither(color);`,
     }),

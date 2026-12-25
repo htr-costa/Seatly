@@ -112,7 +112,7 @@ vec3 fromAbove(vec3 color, vec3 p, vec3 rake) {
   vec2 q = max(abs(p.xz) - (uBowl.xy - uBowl.z), 0.0);
   cool *= 1.0 - 0.34 * smoothstep(0.1, 0.9, 2.0 * min(q.x, q.y) / (q.x + q.y + 1.0));
   float graze = 1.0 - max(dot(rake, normalize(uEye - p)), 0.0);
-  cool += vec3(0.62, 0.68, 0.76) * graze * graze * 0.52;
+  cool += vec3(0.62, 0.68, 0.76) * graze * graze * 0.70;
   return mix(color, cool, out0);
 }
 
