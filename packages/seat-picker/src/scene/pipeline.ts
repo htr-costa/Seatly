@@ -25,7 +25,10 @@ const BLOOM_SMOOTHING = 0.35;
 /** Seconds of motion each frame of a flight smears: a wide shutter, as in the reference. */
 const SHUTTER = 0.014;
 
-/** Blurs along the path each pixel travelled since the last frame, from the camera motion. */
+/**
+ * Blurs along the path each pixel travelled since the last frame. The path comes from the camera
+ * motion at the distance of the subject, so no depth texture has to be kept and copied.
+ */
 class CameraBlurEffect extends Effect {
   constructor() {
     super(
@@ -33,8 +36,9 @@ class CameraBlurEffect extends Effect {
       /* glsl */ `
 uniform mat4 uReproject;
 uniform float uAmount;
-void mainImage(const in vec4 inputColor, const in vec2 uv, const in float depth, out vec4 outputColor) {
-  vec4 before = uReproject * vec4(vec3(uv, depth) * 2.0 - 1.0, 1.0);
+uniform float uDepth;
+void mainImage(const in vec4 inputColor, const in vec2 uv, out vec4 outputColor) {
+  vec4 before = uReproject * vec4(uv * 2.0 - 1.0, uDepth, 1.0);
   vec2 path = (uv - (before.xy / before.w * 0.5 + 0.5)) * uAmount;
   float l = length(path);
   path *= min(l, 0.045) / max(l, 1e-6);
@@ -48,16 +52,21 @@ void mainImage(const in vec4 inputColor, const in vec2 uv, const in float depth,
   outputColor = sum / 10.0;
 }`,
       {
-        attributes: EffectAttribute.DEPTH | EffectAttribute.CONVOLUTION,
+        attributes: EffectAttribute.CONVOLUTION,
         uniforms: new Map<string, Uniform<unknown>>([
           ["uReproject", new Uniform(new Matrix4())],
           ["uAmount", new Uniform(0)],
+          ["uDepth", new Uniform(1)],
         ]),
       },
     );
   }
   set amount(value: number) {
     this.uniforms.get("uAmount")!.value = value;
+  }
+  /** Depth of the subject in clip space, -1 to 1. */
+  set depth(value: number) {
+    this.uniforms.get("uDepth")!.value = value;
   }
   get reproject(): Matrix4 {
     return this.uniforms.get("uReproject")!.value as Matrix4;
@@ -94,6 +103,9 @@ export class Pipeline {
       frameBufferType: HalfFloatType,
       multisampling: Math.min(settings.samples, this.gl.capabilities.maxSamples),
     });
+    // Only the first buffer receives geometry: the other one needs neither samples nor depth.
+    composer.outputBuffer.samples = 0;
+    composer.outputBuffer.depthBuffer = false;
     composer.addPass(new RenderPass(this.scene, this.camera));
     this.blur = new CameraBlurEffect();
     this.blurPass = new EffectPass(this.camera, this.blur);
@@ -123,8 +135,11 @@ export class Pipeline {
     this.composer?.setSize(width, height, false);
   }
 
-  /** `blur` is 0 to 1; `dt` keeps the trail length independent of the frame rate. */
-  render(dt: number, blur: number): void {
+  /**
+   * `blur` is 0 to 1 and follows what is `focus` meters away; `dt` keeps the trail length
+   * independent of the frame rate.
+   */
+  render(dt: number, blur: number, focus: number): void {
     const { camera } = this;
     if (!this.composer) {
       this.gl.setRenderTarget(null);
@@ -136,6 +151,8 @@ export class Pipeline {
     if (this.blur && this.blurPass) {
       this.blurPass.enabled = blur > 0.02 && this.hasPrevious;
       this.blur.reproject.copy(this.viewProjection).invert().premultiply(this.previous);
+      const p = camera.projectionMatrix.elements;
+      this.blur.depth = (p[14]! - p[10]! * focus) / focus;
       this.blur.amount = (blur * SHUTTER) / Math.max(dt, 1e-5);
     }
     this.composer.render(dt);

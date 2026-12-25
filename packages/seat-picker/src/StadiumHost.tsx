@@ -311,7 +311,8 @@ export function StadiumHost(props: StadiumHostProps) {
     if (view.kind !== "seat" && !s.director.flying) s.stadium.seats.setViewer(null);
     applyPose(camera, s.director.pose, width / height);
     const live = s.stadium.update(camera, dt, !reducedMotion);
-    pipeline.render(Math.max(dt, 1e-4), reducedMotion ? 0 : s.director.speed);
+    const blur = reducedMotion ? 0 : s.director.speed;
+    pipeline.render(Math.max(dt, 1e-5), blur, s.director.pose.focus);
 
     const tag = props.tagRef.current;
     if (tag) {
