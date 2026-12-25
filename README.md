@@ -2,7 +2,7 @@
 
 A 3D seat picker for ticket shops. Buyers fly through the stadium, pick a seat and see the view from it before they pay.
 
-![Aurora Park at night, seen from above, with the stadium's name written in the seats of the upper tier](docs/images/overview.jpg)
+![Aurora Park at night, seen from above, with a sunrise drawn by the colors of its seats](docs/images/overview.jpg)
 
 Most ticket sites sell seats on a flat map. You choose a colored dot, pay, and find out on match day what you can see from there. Seatly puts the view first: every seat in the stadium has a real position, and you can sit in any free one before deciding.
 
@@ -12,13 +12,13 @@ This is a portfolio project. The stadium, the teams and the prices are made up, 
 
 **1. Find a section.** Point at a section and its free seats light up, with the price and how many are left.
 
-![Section 311 lit in green on the overview, with a label showing 305 free seats from $60](docs/images/section-hover.jpg)
+![Section 311 lit up on the overview, with a tag showing 305 free seats from $60](docs/images/section-hover.jpg)
 
-**2. Pick a seat.** Click the section and the camera flies down to it. Green seats are free. Taken ones are darker and sit lower, so you never have to rely on color alone.
+**2. Pick a seat.** Click the section and the camera flies down to it. Pale blue seats are free. Taken ones are gray and sit lower, so you never have to rely on color alone.
 
-![Section 311 up close, with free seats in green and an LED board running below the stand](docs/images/section.jpg)
+![Section 311 up close, with its free seats lit and the sun of the stand around it](docs/images/section.jpg)
 
-**3. Check the view.** Click a seat to sit in it, and drag to look around. If you like it, select it. If not, go back and try another: your selection stays as it was.
+**3. Check the view.** Click a seat to select it and sit in it, and drag to look around. The ticket at the bottom fills in as you go, and its stub is the buy button. Not the right seat? Go back and give it up or add another.
 
 ![The pitch seen from row 25, seat 8 of section 311](docs/images/seat-view.jpg)
 
@@ -28,7 +28,7 @@ It works the same way on a phone:
 
 ## Features
 
-- **A full stadium.** Aurora Park has 41,960 seats in three tiers, all generated from a config file.
+- **A full stadium.** Aurora Park has 41,960 seats in three tiers, all generated from a config file. So is the sunrise in its stands: each chair gets its own color.
 - **Mouse, touch and keyboard.** Each of them can do the whole journey.
 - **A list when 3D is not available.** Without WebGL, buyers choose from a plain list of sections and seats.
 - **Reduced motion.** Camera flights become simple cuts when the system asks for less movement.
@@ -95,11 +95,11 @@ Median time per frame at 1920x1080, on an RTX 5070 with a production build:
 
 | Quality | Overview (GPU) | Section (GPU) | Seat view (GPU) | CPU        | Textures     |
 | ------- | -------------- | ------------- | --------------- | ---------- | ------------ |
-| Low     | 0.26 ms        | 0.21 ms       | 0.35 ms         | 0.2–0.3 ms | 3.5 MB       |
-| Medium  | 0.38 ms        | 0.41 ms       | 0.48 ms         | 0.3–0.4 ms | up to 117 MB |
-| High    | 0.45 ms        | 0.49 ms       | 0.62 ms         | 0.3–0.4 ms | up to 164 MB |
+| Low     | 0.46 ms        | 0.22 ms       | 0.37 ms         | 0.3–0.5 ms | 4.2 MB       |
+| Medium  | 0.72 ms        | 0.38 ms       | 0.49 ms         | 0.4–0.7 ms | up to 118 MB |
+| High    | 0.60 ms        | 0.47 ms       | 0.62 ms         | 0.4–0.6 ms | up to 165 MB |
 
-That is a fast card, so read these numbers as a comparison between presets. The goal is 60 fps on a laptop with integrated graphics, and that has not been measured yet. On a Galaxy S22 Ultra it felt smooth in a hands-on try, without a frame counter.
+That is a fast card with other programs open, so read these numbers as an order of magnitude: they move by a tenth or two between runs. The goal is 60 fps on a laptop with integrated graphics, and that has not been measured yet. On a Galaxy S22 Ultra it felt smooth in a hands-on try, without a frame counter.
 
 The scripts behind the images and the numbers are in [`apps/demo-shop/tools`](apps/demo-shop/tools): `capture.mjs`, `perf.mjs` and `record.mjs`.
 

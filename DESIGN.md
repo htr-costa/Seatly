@@ -4,85 +4,100 @@ The intended visual language for Seatly v1. This is the target; read it before t
 
 ## Mood
 
-A stadium on match night, filmed for television. The city around it is dark; the grass is the brightest thing in the picture, the stands are deep petrol blue, and warm floodlights hang in the air. The interface is a few lines of text over the scene, never a set of panels. Premium and cinematic, never a generic template.
+Aurora means dawn, and the whole design follows from the name. The stadium stands by a harbor at night, and a sun rises in its north stand: a half disc of apricot chairs, with coral, wine and slate blue spreading seat by seat around the bowl until the far end is still night. The mown arcs of the grass are centered on that sun.
+
+The interface is one match ticket. It is blank when you arrive, fills in as you choose a section, a row and a seat, and its stub is always the next step. Everything else is paper from the same roll: tabs with bitten edges, a tag, the stubs of the seats you chose.
 
 The journey is one continuous shot: the whole stadium, a section, a seat, and back.
 
+What to avoid: dark glass panels, yellow buttons, condensed uppercase type, petrol-blue stands, words written in the chairs. That is the look of every stadium render, and of the first version.
+
 ## Color tokens
 
-| Token                 | Value     | Use                                         |
-| --------------------- | --------- | ------------------------------------------- |
-| `--bg-night`          | `#07090F` | Page and canvas background                  |
-| `--surface-1`         | `#121826` | Panels, dialogs                             |
-| `--surface-2`         | `#1B2335` | Hovered rows, inputs                        |
-| `--border`            | `#2A3550` | Dividers and outlines                       |
-| `--text-primary`      | `#F2EEE6` | Text (warm white)                           |
-| `--text-secondary`    | `#C3C8D4` | Secondary text over the scene               |
-| `--text-muted`        | `#A9B1C3` | Secondary text on panels                    |
-| `--accent-floodlight` | `#FFC857` | Call to action, focus, hovered links        |
-| `--on-accent`         | `#14100A` | Text on the accent                          |
-| `--seat-available`    | `#34D399` | Free seat of the pointed or open section    |
-| `--seat-accessible`   | `#9D6BFF` | Free accessible seat (`#B08CFF` in legends) |
-| `--seat-selected`     | `#3B82F6` | Selected seat (blue)                        |
-| `--seat-outline`      | `#E6F0FF` | Shell around selected seats                 |
+| Token               | Value     | Use                                               |
+| ------------------- | --------- | ------------------------------------------------- |
+| `--night`           | `#0B1228` | Page and canvas background, plain list            |
+| `--ink`             | `#16213F` | Text on paper, tabs, the strip of the ticket      |
+| `--ink-soft`        | `#46557D` | Secondary text on paper                           |
+| `--paper`           | `#D9F1F5` | Ticket, tag, list; text over the scene            |
+| `--paper-2`         | `#BFE0E8` | Blank stub, dividers, empty fields                |
+| `--coral`           | `#FF5D45` | The stub when it is a button, the list row in use |
+| `--sun`             | `#FFB066` | Venue name, stubs of chosen seats, focus ring     |
+| `--seat-available`  | `#7FE3F5` | Free seat of the pointed or open section          |
+| `--seat-accessible` | `#A78BFF` | Free accessible seat                              |
+| `--seat-selected`   | `#FF4F38` | Selected seat                                     |
+| `--seat-outline`    | `#FFFFFF` | Shell around selected seats                       |
 
-Colors of the venue are data, not tokens: seat colors per tier, the ivory of the name in the chairs, team colors, boards.
+The paper is a cold blue white, not cream: it belongs to the same night as the stadium. Coral always means "go on"; nothing else on the ticket uses it except the mark on the plan.
 
-Contrast against `--bg-night`: `--text-primary` 17.2:1, `--text-secondary` 11.9:1, `--text-muted` 9.3:1, `--seat-available` 10.4:1, `--seat-accessible` 5.7:1, `--seat-selected` 5.4:1. `--on-accent` on `--accent-floodlight` is 12.3:1. Text over the scene sits on a dark gradient at the edges of the canvas and has a soft shadow.
+Colors of the venue are data, not tokens: the sunrise, seat colors per tier, team colors, boards (ADR 0008).
+
+Contrast: `--ink` on `--paper` 13.5:1, on `--paper-2` 11.4:1, on `--coral` 5.2:1, on `--sun` 8.8:1; `--ink-soft` on `--paper` 6.3:1; `--paper` on `--night` 15.8:1. Against `--night`: `--seat-available` 12.6:1, `--seat-accessible` 6.9:1, `--seat-selected` 5.7:1.
 
 ## Seat states
 
 In the overview, chairs wear the colors of the stadium; availability appears only where the user looks: in the section under the pointer and in the open section. State is never conveyed by color alone.
 
-| State               | Color                                 | Second cue                                                              |
-| ------------------- | ------------------------------------- | ----------------------------------------------------------------------- |
-| Free, in focus      | `--seat-available`, bright            | Full height; legend "Choose a free seat"; tag with row, seat and price  |
-| Accessible, free    | `--seat-accessible`                   | The section name and the tag say "Accessible"                           |
-| Taken, in focus     | The chair's own color, darkened       | Folded down to 70% of its height; the tag says so; no action            |
-| Selected            | `--seat-selected`                     | 12% larger inside a near-white shell; a chip with section, row and seat |
-| Hovered             | Keeps its color                       | Floating tag above it, pointer cursor, spoken from keys                 |
-| Outside the section | Stadium color, ivory in the name rows | The rest of the picture stays readable as a building                    |
+| State               | Color                              | Second cue                                                           |
+| ------------------- | ---------------------------------- | -------------------------------------------------------------------- |
+| Free, in focus      | `--seat-available`, bright         | Full height; the stub says "Pick a lit seat"; tag with row and price |
+| Accessible, free    | `--seat-accessible`                | The tag and the ticket say "accessible"                              |
+| Taken, in focus     | Slate, with the chair's color gone | Folded down to 70% of its height; the tag says so; no action         |
+| Selected            | `--seat-selected`                  | 12% larger inside a white shell; a stub with section, row and seat   |
+| Hovered             | Keeps its color                    | Floating tag above it, pointer cursor, spoken from keys              |
+| Outside the section | The colors of the sunrise          | The rest of the picture stays readable as a building                 |
 
-Precedence: taken, then selected, then accessible, then free.
+Taken chairs lose their color so that the selected one is the only warm thing in an open section, also inside the sun. Precedence: taken, then selected, then accessible, then free.
 
 ## Typography
 
-Display: Barlow Condensed (600 and 700, uppercase, slightly tracked) for the venue name, section numbers, tags, the buy button and every sign inside the stadium. Body: Inter Variable. Numbers use tabular figures. Both fonts are licensed under the SIL Open Font License 1.1 and are bundled by the demo shop from the `@fontsource` packages; an embedding page can override them with `--seatly-font-display` and `--seatly-font-body`, and the picker falls back to condensed system fonts.
+Display: Krona One, a wide face with low contrast, for the venue name, section, row and seat numbers, prices and every sign inside the stadium. It has one weight and is never set in capitals. Body: Familjen Grotesk Variable, 400 to 700. Numbers use tabular figures. Both fonts are licensed under the SIL Open Font License 1.1 and are bundled by the demo shop from the `@fontsource` packages; an embedding page can override them with `--seatly-font-display` and `--seatly-font-body`.
 
-| Use            | Size and line height          |
-| -------------- | ----------------------------- |
-| Section number | 62/54px, 50/44px when narrow  |
-| Tag number     | 34/34px, 25/26px for a seat   |
-| Venue name     | 25/28px, 21/24px when narrow  |
-| Titles, button | 18/22px                       |
-| Body           | 14/20px                       |
-| Secondary      | 13/18px, never less than 12px |
+| Use                      | Size and line height          |
+| ------------------------ | ----------------------------- |
+| Section, row, seat       | 27/36px                       |
+| Price on the stub        | 25/30px                       |
+| Number on the tag        | 24/30px                       |
+| Title of the list        | 20/26px                       |
+| Title of the ticket      | 18/23px, 17/21px when narrow  |
+| Stub                     | 17/21px                       |
+| Body, buttons            | 15/20px                       |
+| Field names, date, stubs | 13/18px, never less than 12px |
+
+Text is written in sentence case. Parts of a line are joined with commas ("Meridian Stand, Upper Tier"), not with dots or dashes.
 
 ## Spacing and shape
 
-Spacing uses a 4px base: `4, 8, 12, 16, 24, 32, 48, 64` (`--space-1` to `--space-8`). Radii: 3px for the buy button, 6px for other controls, 12px for panels, 999px for pills. Panels are translucent dark glass over the scene, with a 1px `--border`.
+Spacing uses a 4px base with a few optical exceptions inside the ticket. Radii: 6px for the ticket, 4px for tabs and buttons.
+
+Paper is shaped with CSS masks: bites of 5px in the edges of tabs and tags, bites of 9px where the stub meets the ticket, a perforation of small holes between them, and a row of holes along the edge of the list. The shapes are drawn on `::before`, so a mask never cuts the focus ring. Dashed lines are perforations and appear only where something can be torn apart.
 
 ## HUD
 
-DOM over the canvas, with no boxes behind it. Sizes follow the picker's own width through container queries, because an embedded picker can be small on a large screen.
+DOM over the canvas. Sizes follow the picker's own width and height through container queries, because an embedded picker can be small on a large screen.
 
-- Top left: venue name. Top right: teams with a bar of their color, date and competition.
-- Bottom left: the way back ("All sections", "Section 311"), the section number, the stand and tier, free seats and lowest price. In a seat: row and seat.
-- Bottom right: a one-line hint, the section list and the yellow buy button with the price. Selected seats are chips above it; a chip removes its seat.
-- The tag floats over the hovered section (number, stand, free seats, price) or seat (price, row, seat).
-- The section list is a panel on the right, or a bottom sheet when narrow. It is the way to open a section without aiming.
+- The ticket: bottom center. A strip in ink with the venue, the match and the date; a small plan of the stadium with the section and, in a seat, the line to the center spot; the stand, free seats and price; three fields for section, row and seat.
+- The stub: to the right of the perforation, below it on narrow screens. Blank paper with the next step while there is nothing to do ("Start with a section"), a coral button when there is ("Select this seat", "Buy 2 seats"). It leans as if it were being torn when hovered or pressed.
+- Chosen seats: small stubs above the ticket. Pressing one gives the seat back.
+- Top left: a tab with the way back ("All sections", "Section 311"). Top right: a tab with the section list.
+- The tag floats over the hovered section (number, free seats, price, stand) or seat (price, row, seat).
+- The section list is a roll of tickets on the right, or a bottom sheet when narrow. It is the way to open a section without aiming.
 - `Notice`: top center live region for "You can select up to 8 seats.".
-- Only controls capture the pointer; everything else lets it through to the canvas.
+- On canvases lower than 480px the ticket loses its strip.
+- Only controls and the ticket capture the pointer; everything else lets it through to the canvas.
 - Buttons that disappear hand the focus back to the picker.
 
 ## Scene
 
-- Light is a function of position (ADR 0005): cool from above, warm inside the bowl. The rows closest to the eye fall into shade, so they frame the view.
-- From above: rows close up into bands, so the name reads as letters. Corners and the rim are darker than the straight sides.
-- Inside: warm haze thickens with distance and height. The sky goes from pale violet at the roof line to deep blue.
+- Light is a function of position (ADR 0005): white floodlights, cool air, and a thin coral horizon behind the last row and along the rim. The rows closest to the eye fall into shade, so they frame the view.
+- From above: rows close up into bands, so the sun reads as a disc. Corners and the rim are darker than the straight sides.
+- The sun has an edge; the colors around it do not. They mix chair by chair, and the ring below shows its reflection in broken streaks.
+- Outside: fins along the facade carry a wave of coral light, slate paving runs around the building in courses, and the harbor on the sun's side reflects lamps in narrow columns.
+- Inside: haze thickens with distance and height, under a deep blue sky.
 - The roof is visible only from below; it never hides the stands in the overview.
+- Boxes between the rings are lounges with guests in them, warm against the blue.
 - Rows a section does not use are covered with fabric in the seat color.
-- The LED ribbon runs for a few seconds after an interaction and then rests.
+- The LED ribbon is a row of colored blocks with half suns between the texts. It runs for a few seconds after an interaction and then rests.
 - Bloom belongs to lamps, signs and lit edges. Seats and grass stay below its threshold (1.05).
 - All presets share the ACES curve and the colors. They differ in resolution, effects and chair detail (ADR 0007).
 
@@ -109,7 +124,7 @@ DOM over the canvas, with no boxes behind it. Sizes follow the picker's own widt
 
 ## Accessibility
 
-- Everything interactive is reachable by keyboard with a visible focus ring (2px `--accent-floodlight`, 2px offset).
+- Everything interactive is reachable by keyboard with a visible focus ring (3px, `--sun` over the scene and `--ink` on paper).
 - Keyboard: Tab moves between the picker and its controls; inside the picker, see the table above.
 - Without WebGL, or when the context is lost for good, a list of sections and seats offers the same choices and keeps the selection.
 - Seat and section changes are announced to screen readers through live regions.
