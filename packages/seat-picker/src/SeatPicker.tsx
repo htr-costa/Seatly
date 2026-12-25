@@ -1,292 +1,422 @@
 "use client";
 
 import { Canvas } from "@react-three/fiber";
-import { getSeatInfo, getSectionSummary, type Venue } from "@seatly/venue-core";
+import type { EventInfo, Venue } from "@seatly/venue-core";
 import { useCallback, useEffect, useMemo, useRef, useState } from "react";
-import { getCameraLimits } from "./camera";
-import { CameraRig } from "./CameraRig";
-import { InteractionLayer } from "./InteractionLayer";
-import { KeyboardLayer } from "./keyboard/KeyboardLayer";
-import {
-  nextInputMode,
-  shouldApplyPick,
-  shouldClearOnLeave,
-  type InputMode,
-} from "./keyboard/input-mode";
-import { formatSeatTooltip, formatSectionTooltip } from "./hud/format";
 import { ErrorBoundary } from "./fallback/ErrorBoundary";
 import { SeatListFallback } from "./fallback/SeatListFallback";
 import { isWebGLAvailable } from "./fallback/webgl";
-import { SeatCard } from "./hud/SeatCard";
-import { BackButton } from "./hud/BackButton";
-import { FOCUS_CSS } from "./hud/styles";
+import { Footer } from "./hud/Footer";
+import { Header } from "./hud/Header";
+import { Hint } from "./hud/Hint";
 import { Notice } from "./hud/Notice";
+import { describeAction, describePlace } from "./hud/place";
+import { SectionList } from "./hud/SectionList";
+import { HUD_CSS } from "./hud/styles";
 import { SummaryBar } from "./hud/SummaryBar";
 import { summarizeSelection } from "./hud/summary";
-import { Tooltip } from "./hud/Tooltip";
-import { resolveClick, resolveTouchTap } from "./interaction/click-logic";
+import { Tag } from "./hud/Tag";
 import {
   selectionFromIds,
   toPickedSeat,
   toPickedSeats,
   type PickedSeat,
 } from "./interaction/picked-seat";
-import { createInteractionStore } from "./interaction/store";
+import { createInteractionStore, MAX_SELECTED_SEATS } from "./interaction/store";
+import { resolveTap } from "./interaction/tap";
 import { useInteraction } from "./interaction/use-interaction";
-import { PickingLayer, type PickMode } from "./picking/PickingLayer";
-import { getQualitySettings, type QualityPreset } from "./quality";
-import { SeatField } from "./SeatField";
-import { SectionOutline } from "./SectionOutline";
-import { SelectionOutline } from "./SelectionOutline";
-import { StadiumScene } from "./StadiumScene";
-import { getStadiumExtent } from "./structure/geometry";
+import { nextInputMode, type InputMode } from "./keyboard/input-mode";
+import { KeyboardLayer } from "./keyboard/KeyboardLayer";
+import type { PickResult } from "./picking/pick-result";
+import {
+  AutoQuality,
+  getQualitySettings,
+  initialPreset,
+  type QualityOption,
+  type QualityPreset,
+} from "./quality";
+import { StadiumHost, type StadiumControls } from "./StadiumHost";
+import { useReducedMotion } from "./use-reduced-motion";
 
 export type { PickedSeat };
+
+/** Lets the host page drive the picker, for deep links and diagnostics. */
+export type SeatPickerHandle = {
+  showOverview(): void;
+  /** Section and seat by their ids; false when the id is unknown. */
+  showSection(sectionId: string): boolean;
+  showSeat(seatId: string): boolean;
+} & Pick<StadiumControls, "setTimeScale" | "getPose" | "look" | "zoom">;
 
 export type SeatPickerProps = {
   venue: Venue;
   availability: Uint8Array;
-  quality?: QualityPreset;
+  /** Match shown in the header, on the scoreboard and in the summary. */
+  event?: EventInfo;
+  /** `auto` (the default) follows the device. */
+  quality?: QualityOption;
   initialSelection?: readonly string[];
   onSelectionChange?: (seats: PickedSeat[]) => void;
+  /** The visitor sat down in a seat. */
   onViewSeat?: (seat: PickedSeat) => void;
+  /** The visitor pressed the buy button. */
   onContinue?: (seats: PickedSeat[]) => void;
+  /** Called once the scene is on screen. */
+  onReady?: (handle: SeatPickerHandle) => void;
+  /** Reports the preset in use, which changes over time in `auto`. */
+  onQualityChange?: (preset: QualityPreset) => void;
 };
 
-export function SeatPicker({
-  venue,
-  availability,
-  quality = "high",
-  initialSelection,
-  onSelectionChange,
-  onViewSeat,
-  onContinue,
-}: SeatPickerProps) {
-  const { config } = venue;
-  const settings = useMemo(
-    () => getQualitySettings(quality, typeof window === "undefined" ? 1 : window.devicePixelRatio),
-    [quality],
-  );
-  const limits = useMemo(() => getCameraLimits(config), [config]);
-  const far = useMemo(() => limits.maxDistance + getStadiumExtent(config).radius, [limits, config]);
+/** Milliseconds a lost WebGL context has to come back before the list takes over. */
+const CONTEXT_GRACE_MS = 4000;
 
-  const onChangeRef = useRef(onSelectionChange);
-  onChangeRef.current = onSelectionChange;
-  const store = useMemo(() => {
-    const initial = selectionFromIds(venue, initialSelection);
-    return createInteractionStore({
-      availability,
-      initialSelection: initial,
-      onSelectionChange: (selected) => onChangeRef.current?.(toPickedSeats(venue, selected)),
-    });
+function readDevice() {
+  const nav = navigator as Navigator & { deviceMemory?: number };
+  return {
+    coarsePointer: window.matchMedia("(pointer: coarse)").matches,
+    cores: nav.hardwareConcurrency ?? 4,
+    // Safari and Firefox do not report memory: assume enough.
+    memoryGb: nav.deviceMemory ?? 8,
+  };
+}
+
+/** The preset to draw with; `auto` measures frames and settles. */
+function useQuality(option: QualityOption) {
+  const [auto] = useState(() =>
+    typeof window === "undefined" ? null : new AutoQuality(initialPreset(readDevice())),
+  );
+  const [measured, setMeasured] = useState<QualityPreset>(auto?.preset ?? "medium");
+  const onFrame = useCallback(
+    (intervalMs: number) => {
+      if (option === "auto" && auto?.sample(intervalMs)) setMeasured(auto.preset);
+    },
+    [option, auto],
+  );
+  return { preset: option === "auto" ? measured : option, onFrame };
+}
+
+export function SeatPicker(props: SeatPickerProps) {
+  const { venue, availability, event, quality = "auto", initialSelection } = props;
+  const latest = useRef(props);
+  latest.current = props;
+
+  const store = useMemo(
+    () =>
+      createInteractionStore({
+        availability,
+        initialSelection: selectionFromIds(venue, initialSelection),
+        onSelectionChange: (selected) =>
+          latest.current.onSelectionChange?.(toPickedSeats(venue, selected)),
+      }),
     // The store is created once per venue; availability changes go through setAvailability.
-  }, [venue]);
-
-  const onViewRef = useRef(onViewSeat);
-  onViewRef.current = onViewSeat;
-  const availabilityRef = useRef(availability);
-  availabilityRef.current = availability;
-
-  // Shared by the double click, the V key and the touch card button.
-  const viewSeat = useCallback(
-    (seatIndex: number) => {
-      if (availabilityRef.current[seatIndex] === 0) return;
-      // Select (if the limit allows) and always open the view of an available seat.
-      store.ensureSeat(seatIndex);
-      onViewRef.current?.(toPickedSeat(venue, seatIndex));
-    },
-    [store, venue],
+    [venue],
   );
-
-  const onSeatClick = useCallback(
-    (seatIndex: number, detail: number, pointerType?: string) => {
-      if (pointerType === "touch") {
-        // The forced pick on pointerdown pinned hoveredSeat, which shows the SeatCard.
-        const action = resolveTouchTap({
-          available: availabilityRef.current[seatIndex] !== 0,
-          selected: store.getState().selected.includes(seatIndex),
-        });
-        if (action === "inspect") return;
-        store.toggleSeat(seatIndex);
-        if (action === "remove") store.hoverSeat(null);
-        return;
-      }
-      if (availabilityRef.current[seatIndex] === 0) return;
-      if (resolveClick(detail) === "toggle") {
-        store.toggleSeat(seatIndex);
-        return;
-      }
-      viewSeat(seatIndex);
-    },
-    [store, viewSeat],
-  );
+  useEffect(() => store.setAvailability(availability), [store, availability]);
 
   // Checked once on mount (client only, so SSR and hydration never mismatch); null = not yet.
   const [webgl, setWebgl] = useState<boolean | null>(null);
   useEffect(() => setWebgl(isWebGLAvailable()), []);
-  const [contextFailed, setContextFailed] = useState(false);
 
-  useEffect(() => {
-    store.setAvailability(availability);
-  }, [store, availability]);
+  if (webgl === null) return <div style={{ width: "100%", height: "100%" }} />;
+  return webgl ? (
+    <Picker3D
+      {...props}
+      quality={quality}
+      event={event}
+      store={store}
+      onFailed={() => setWebgl(false)}
+    />
+  ) : (
+    <PickerList {...props} store={store} />
+  );
+}
 
-  const [input, setInput] = useState<InputMode>("pointer");
+type InnerProps = SeatPickerProps & { store: ReturnType<typeof createInteractionStore> };
+
+const limitNotice = `You can select up to ${MAX_SELECTED_SEATS} seats.`;
+
+/** The same choices as a list, for browsers without WebGL. */
+function PickerList({ venue, availability, store, onContinue }: InnerProps) {
+  const selected = useInteraction(store, (s) => s.selected);
+  const notice = useInteraction(store, (s) => s.notice);
+  const dismiss = useCallback(() => store.dismissNotice(), [store]);
+  const seats = useMemo(() => toPickedSeats(venue, selected), [venue, selected]);
+  const summary = summarizeSelection(seats);
+  return (
+    <div className="seatly">
+      <style>{HUD_CSS}</style>
+      <SeatListFallback venue={venue} availability={availability} store={store} />
+      <Notice text={notice === "limit" ? limitNotice : null} onDismiss={dismiss} />
+      <SummaryBar
+        label={summary.label}
+        count={summary.count}
+        onContinue={() => onContinue?.(seats)}
+      />
+    </div>
+  );
+}
+
+function Picker3D(props: InnerProps & { quality: QualityOption; onFailed: () => void }) {
+  const { venue, availability, event, store, onFailed } = props;
+  const latest = useRef(props);
+  latest.current = props;
+
+  const rootRef = useRef<HTMLDivElement>(null);
+  const tagRef = useRef<HTMLDivElement>(null);
+  const controlsRef = useRef<StadiumControls>(null);
   const inputRef = useRef<InputMode>("pointer");
-  const pickNowRef = useRef<(() => void) | null>(null);
-  const changeInput = useCallback((event: Parameters<typeof nextInputMode>[1]) => {
-    inputRef.current = nextInputMode(inputRef.current, event);
-    setInput(inputRef.current);
+  const [input, setInput] = useState<InputMode>("pointer");
+  const [ready, setReady] = useState(false);
+  const [listOpen, setListOpen] = useState(false);
+  const [lastSection, setLastSection] = useState<number | null>(null);
+  const reducedMotion = useReducedMotion();
+
+  const { preset, onFrame } = useQuality(props.quality);
+  const [box, setBox] = useState<{ width: number; height: number } | null>(null);
+  useEffect(() => {
+    const el = rootRef.current;
+    if (!el) return;
+    const observer = new ResizeObserver(() =>
+      setBox({ width: el.clientWidth, height: el.clientHeight }),
+    );
+    observer.observe(el);
+    return () => observer.disconnect();
   }, []);
+  const settings = useMemo(
+    () => getQualitySettings(preset, window.devicePixelRatio, box?.width, box?.height),
+    [preset, box],
+  );
+  useEffect(() => latest.current.onQualityChange?.(preset), [preset]);
+
   const view = useInteraction(store, (s) => s.view);
   const hoveredSection = useInteraction(store, (s) => s.hoveredSection);
   const hoveredSeat = useInteraction(store, (s) => s.hoveredSeat);
   const selected = useInteraction(store, (s) => s.selected);
   const notice = useInteraction(store, (s) => s.notice);
   const dismissNotice = useCallback(() => store.dismissNotice(), [store]);
-  const pickedSeats = useMemo(() => toPickedSeats(venue, selected), [venue, selected]);
-  const summary = summarizeSelection(pickedSeats);
-  const onContinueRef = useRef(onContinue);
-  onContinueRef.current = onContinue;
-  const selectedSet = useMemo(() => new Set(selected), [selected]);
 
-  const sectionIndex = view.kind === "section" ? view.sectionIndex : -1;
+  const changeInput = useCallback((e: Parameters<typeof nextInputMode>[1]) => {
+    inputRef.current = nextInputMode(inputRef.current, e);
+    setInput(inputRef.current);
+  }, []);
+
   useEffect(() => {
-    // Entering a section: drop the overview hover so no stale outline or tooltip shows.
-    if (sectionIndex >= 0) store.hoverSection(null);
-  }, [store, sectionIndex]);
+    if (view.kind !== "overview") setLastSection(view.sectionIndex);
+  }, [view]);
 
-  const pickMode = useMemo<PickMode>(
-    () => (sectionIndex >= 0 ? { kind: "seat", sectionIndex } : { kind: "section" }),
-    [sectionIndex],
+  const enterSection = useCallback(
+    (index: number) => {
+      store.hoverSection(null);
+      store.enterSection(index);
+    },
+    [store],
+  );
+  /** Sits in a seat, taking it when it is free and the limit allows. */
+  const dive = useCallback(
+    (seatIndex: number) => {
+      if (latest.current.availability[seatIndex] === 0) return;
+      store.ensureSeat(seatIndex);
+      store.enterSeat(seatIndex, venue.seats.sectionIndex[seatIndex]!);
+      latest.current.onViewSeat?.(toPickedSeat(venue, seatIndex));
+    },
+    [store, venue],
   );
 
-  let tooltip: string | null = null;
-  if (input === "touch") {
-    tooltip = null;
-  } else if (view.kind === "overview" && hoveredSection !== null) {
-    tooltip = formatSectionTooltip(getSectionSummary(venue, availability, hoveredSection));
-  } else if (view.kind === "section" && hoveredSeat !== null) {
-    tooltip = formatSeatTooltip(getSeatInfo(venue, hoveredSeat), availability[hoveredSeat] !== 0);
-  }
-
-  const hud = (
-    <>
-      <style>{FOCUS_CSS}</style>
-      <Notice
-        text={notice === "limit" ? "You can select up to 8 seats." : null}
-        onDismiss={dismissNotice}
-      />
-      <SummaryBar
-        label={summary.label}
-        count={summary.count}
-        onContinue={() => onContinueRef.current?.(pickedSeats)}
-      />
-    </>
+  const onTap = useCallback(
+    (hit: PickResult, pointerType: string, shift: boolean) => {
+      const state = store.getState();
+      const seat = hit?.kind === "seat" ? hit.index : -1;
+      const action = resolveTap({
+        view: state.view,
+        hit,
+        available: latest.current.availability[seat] !== 0,
+        selected: state.selected.includes(seat),
+        pointerType,
+        shift,
+      });
+      const touch = pointerType === "touch";
+      if (action.type === "enter") enterSection(action.sectionIndex);
+      else if (action.type === "dive") dive(action.seatIndex);
+      else if (action.type === "back") store.back();
+      else if (action.type === "inspect") store.hoverSeat(action.seatIndex);
+      else if (action.type === "toggle") {
+        const removes = state.selected.includes(action.seatIndex);
+        store.toggleSeat(action.seatIndex);
+        // Touch has no hover: the tapped seat stays described until the next tap.
+        if (touch) store.hoverSeat(removes ? null : action.seatIndex);
+      } else if (touch && state.view.kind === "section") store.hoverSeat(null);
+    },
+    [store, dive, enterSection],
   );
 
-  if (webgl === null) {
-    return <div style={{ position: "relative", width: "100%", height: "100%" }} />;
-  }
-  if (!webgl || contextFailed) {
-    return (
-      <div style={{ position: "relative", width: "100%", height: "100%" }}>
-        <SeatListFallback venue={venue} availability={availability} store={store} />
-        {hud}
-      </div>
-    );
-  }
+  const handle = useMemo<SeatPickerHandle>(
+    () => ({
+      showOverview() {
+        while (store.getState().view.kind !== "overview") store.back();
+      },
+      showSection(id) {
+        const index = venue.sections.findIndex((s) => s.id === id);
+        if (index < 0) return false;
+        enterSection(index);
+        return true;
+      },
+      showSeat(id) {
+        const index = venue.seatIndexById.get(id);
+        if (index === undefined) return false;
+        store.enterSeat(index, venue.seats.sectionIndex[index]!);
+        return true;
+      },
+      setTimeScale: (scale) => controlsRef.current?.setTimeScale(scale),
+      getPose: () => controlsRef.current?.getPose() ?? null,
+      look: (yaw, pitch) => controlsRef.current?.look(yaw, pitch),
+      zoom: (factor) => controlsRef.current?.zoom(factor),
+    }),
+    [store, venue, enterSection],
+  );
+  const onReady = useCallback(() => {
+    setReady(true);
+    latest.current.onReady?.(handle);
+  }, [handle]);
 
-  const cardSeat = input === "touch" && view.kind === "section" ? hoveredSeat : null;
-  const cardInfo = cardSeat === null ? null : getSeatInfo(venue, cardSeat);
+  const detailSeat = input === "touch" && view.kind === "section" ? hoveredSeat : null;
+  const placeInput = {
+    venue,
+    availability,
+    view,
+    hoveredSection,
+    detailSeat,
+    lastSection,
+    selected,
+  };
+  const action = describeAction(placeInput);
+  const canSeeView = detailSeat !== null && availability[detailSeat] !== 0;
 
   return (
     <div
+      ref={rootRef}
+      className="seatly"
       data-view={view.kind}
-      data-section={view.kind === "section" ? venue.sections[view.sectionIndex]?.id : undefined}
+      data-section={view.kind === "overview" ? undefined : venue.sections[view.sectionIndex]?.id}
+      data-seat={view.kind === "seat" ? venue.seatIds[view.seatIndex] : undefined}
       data-hover-section={hoveredSection === null ? undefined : venue.sections[hoveredSection]?.id}
-      style={{ position: "relative", width: "100%", height: "100%", outline: "none" }}
+      data-hover-seat={hoveredSeat === null ? undefined : venue.seatIds[hoveredSeat]}
+      data-quality={preset}
+      data-ready={ready}
       role="application"
-      aria-label="Seat picker. Arrow keys move, Enter selects or zooms, V views a seat, Escape goes back."
+      aria-label={
+        "Seat picker. Arrow keys move, Enter opens a section or a seat view, " +
+        "Space selects a seat, Escape goes back."
+      }
       tabIndex={0}
       onPointerDown={(e) => {
-        const wasKeyboard = inputRef.current === "keyboard";
         changeInput("pointerdown");
-        if (e.pointerType === "touch") {
-          // Touch has no hover and often no pointermove before the tap: pick under the finger
-          // now (the mode is still "pointer", so it applies), then pin the result.
-          if (e.target instanceof HTMLCanvasElement) pickNowRef.current?.();
-          changeInput("touchdown");
-        } else if (wasKeyboard) {
-          // The click reads hover from the store: refresh it from the pixel under the cursor now.
-          pickNowRef.current?.();
+        if (e.pointerType === "touch") changeInput("touchdown");
+        if (e.target instanceof HTMLCanvasElement) {
+          e.currentTarget.focus({ preventScroll: true });
         }
-        e.currentTarget.focus({ preventScroll: true });
-      }}
-      onPointerLeave={() => {
-        if (!shouldClearOnLeave(inputRef.current)) return;
-        store.hoverSection(null);
-        store.hoverSeat(null);
       }}
     >
-      <ErrorBoundary fallback={null} onError={() => setContextFailed(true)}>
-        <Canvas
-          dpr={settings.dpr}
-          shadows={settings.shadows}
-          camera={{ position: limits.initialPosition, fov: 45, near: 1, far }}
-        >
-          <StadiumScene config={config} quality={settings} />
-          <SeatField venue={venue} availability={availability} selected={selectedSet} />
-          <SelectionOutline venue={venue} selected={selected} />
-          <PickingLayer
-            venue={venue}
-            mode={pickMode}
-            pickNowRef={pickNowRef}
-            onPick={(r) => {
-              if (!shouldApplyPick(inputRef.current)) return false;
-              const zoomed = store.getState().view.kind === "section";
-              // A seat result in the overview is a stale in-flight result; sections are
-              // valid in both views (zoomed: another section to switch to).
-              if (r !== null && r.kind === "seat" && !zoomed) return;
-              if (r === null) {
-                store.hoverSection(null);
-                store.hoverSeat(null);
-              } else if (r.kind === "section") {
-                store.hoverSection(r.index);
-                store.hoverSeat(null);
-              } else {
-                store.hoverSeat(r.index);
-                store.hoverSection(null);
-              }
-            }}
-          />
-          <InteractionLayer store={store} onSeatClick={onSeatClick} />
-          {view.kind === "overview" && hoveredSection !== null && (
-            <SectionOutline venue={venue} sectionIndex={hoveredSection} />
-          )}
-          <CameraRig venue={venue} store={store} />
-        </Canvas>
-      </ErrorBoundary>
-      {view.kind === "section" && <BackButton onBack={() => store.back()} />}
-      {hud}
-      {cardInfo !== null && cardSeat !== null && (
-        <SeatCard
-          row={cardInfo.row}
-          number={cardInfo.number}
-          priceCents={cardInfo.priceCents}
-          accessible={cardInfo.accessible}
-          available={availability[cardSeat] !== 0}
-          selected={selectedSet.has(cardSeat)}
-          onView={() => viewSeat(cardSeat)}
+      <style>{HUD_CSS}</style>
+      <div className="seatly-stage" data-ready={ready}>
+        <ErrorBoundary fallback={null} onError={onFailed}>
+          <Canvas
+            frameloop="demand"
+            dpr={settings.dpr}
+            gl={{ antialias: true, powerPreference: "high-performance", stencil: false }}
+            onCreated={({ gl }) => watchContext(gl.domElement, () => latest.current.onFailed())}
+          >
+            <StadiumHost
+              venue={venue}
+              availability={availability}
+              event={event}
+              store={store}
+              settings={settings}
+              reducedMotion={reducedMotion}
+              inputRef={inputRef}
+              rootRef={rootRef}
+              tagRef={tagRef}
+              controlsRef={controlsRef}
+              onTap={onTap}
+              onFrame={onFrame}
+              onReady={onReady}
+            />
+          </Canvas>
+        </ErrorBoundary>
+      </div>
+      {reducedMotion && ready && (
+        <div className="seatly-cut" key={JSON.stringify(view)} aria-hidden="true" />
+      )}
+      <div className="seatly-shade" aria-hidden="true" />
+      <Header venueName={venue.config.name} event={event} />
+      {input !== "touch" && (
+        <Tag
+          venue={venue}
+          availability={availability}
+          view={view}
+          hoveredSection={hoveredSection}
+          hoveredSeat={hoveredSeat}
+          selected={selected}
+          tagRef={tagRef}
         />
       )}
+      <Footer
+        venue={venue}
+        place={describePlace(placeInput)}
+        seatDetails={detailSeat !== null}
+        action={action}
+        selected={selected}
+        hint={<Hint view={view} touch={input === "touch"} empty={selected.length === 0} />}
+        onSeeView={canSeeView ? () => dive(detailSeat) : null}
+        onBack={() => store.back()}
+        onRemove={(i) => store.toggleSeat(i)}
+        onOpenList={view.kind === "seat" || listOpen ? null : () => setListOpen(true)}
+        onAction={() => {
+          if (action?.kind === "buy") props.onContinue?.(toPickedSeats(venue, selected));
+          else if (action?.kind === "select" && view.kind === "seat") {
+            store.toggleSeat(view.seatIndex);
+          } else if (action?.kind === "enter" && lastSection !== null) enterSection(lastSection);
+        }}
+      />
+      <Notice text={notice === "limit" ? limitNotice : null} onDismiss={dismissNotice} />
       <KeyboardLayer
         venue={venue}
         store={store}
-        getAvailability={() => availabilityRef.current}
-        onSeatAction={onSeatClick}
+        getAvailability={() => latest.current.availability}
+        onToggleSeat={(i) => store.toggleSeat(i)}
+        onDive={dive}
+        onLook={(yaw, pitch) => controlsRef.current?.look(yaw, pitch)}
+        onZoom={(factor) => controlsRef.current?.zoom(factor)}
         onInputChange={changeInput}
       />
-      <Tooltip text={tooltip} anchored={input === "keyboard"} />
+      {listOpen && (
+        <SectionList
+          venue={venue}
+          availability={availability}
+          onFocusSection={(i) => {
+            if (store.getState().view.kind === "overview") store.hoverSection(i);
+          }}
+          onChoose={(i) => {
+            setListOpen(false);
+            enterSection(i);
+          }}
+          onClose={() => {
+            store.hoverSection(null);
+            setListOpen(false);
+          }}
+        />
+      )}
     </div>
   );
+}
+
+/** Falls back when a lost context does not return; three.js restores the scene when it does. */
+function watchContext(canvas: HTMLCanvasElement, onGone: () => void): void {
+  let timer: ReturnType<typeof setTimeout> | undefined;
+  canvas.addEventListener("webglcontextlost", () => {
+    timer = setTimeout(() => {
+      // R3F drops the context on purpose when the picker unmounts.
+      if (canvas.isConnected) onGone();
+    }, CONTEXT_GRACE_MS);
+  });
+  canvas.addEventListener("webglcontextrestored", () => clearTimeout(timer));
 }

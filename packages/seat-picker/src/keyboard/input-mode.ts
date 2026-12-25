@@ -10,13 +10,11 @@ export function nextInputMode(_mode: InputMode, event: InputEvent): InputMode {
   return event === "touchdown" ? "touch" : "pointer";
 }
 
-/** GPU pick results (also re-picks caused by camera motion) only write hover in pointer mode. */
-export function shouldApplyPick(mode: InputMode): boolean {
-  return mode === "pointer";
-}
-
-/** Leaving the canvas must not clear keyboard focus or a tapped (pinned) touch seat. */
-export function shouldClearOnLeave(mode: InputMode): boolean {
+/**
+ * Whether the pointer owns the hover. The keyboard focus and a tapped (pinned) seat survive a
+ * resting mouse, camera motion and the pointer leaving the canvas.
+ */
+export function pointerOwnsHover(mode: InputMode): boolean {
   return mode === "pointer";
 }
 

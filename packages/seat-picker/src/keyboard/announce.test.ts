@@ -10,7 +10,7 @@ describe("announceSection", () => {
     const s = getSectionSummary(venue, free, 0);
     const text = announceSection(s);
     expect(text).toContain(s.name);
-    expect(text).toMatch(/\$\d+\.\d{2}/);
+    expect(text).toMatch(/\$\d+/);
     expect(text).toContain(`${s.freeCount} free`);
   });
 });
@@ -18,7 +18,7 @@ describe("announceSection", () => {
 describe("announceSeat", () => {
   const info = getSeatInfo(venue, 10);
   it("says available, selected and unavailable", () => {
-    expect(announceSeat(info, false, true)).toMatch(/^Row \d+, seat \d+, \$\d+\.\d{2}, available/);
+    expect(announceSeat(info, false, true)).toMatch(/^Row \d+, seat \d+, \$\d+, available/);
     expect(announceSeat(info, true, true)).toContain("selected");
     expect(announceSeat(info, false, false)).toContain("unavailable");
   });

@@ -1,6 +1,9 @@
 export const MAX_SELECTED_SEATS = 8;
 
-export type View = { kind: "overview" } | { kind: "section"; sectionIndex: number };
+export type View =
+  | { kind: "overview" }
+  | { kind: "section"; sectionIndex: number }
+  | { kind: "seat"; sectionIndex: number; seatIndex: number };
 
 export type InteractionState = {
   view: View;
@@ -16,6 +19,9 @@ export type InteractionStore = {
   hoverSection(index: number | null): void;
   hoverSeat(index: number | null): void;
   enterSection(index: number): void;
+  /** Sits in a seat of the given section. */
+  enterSeat(seatIndex: number, sectionIndex: number): void;
+  /** One step out: from a seat to its section, from a section to the overview. */
   back(): void;
   /** Toggles a seat; unavailable seats are ignored. */
   toggleSeat(index: number): void;
@@ -82,7 +88,20 @@ export function createInteractionStore(opts: {
     hoverSeat: (index) => set({ hoveredSeat: index }),
     enterSection: (index) =>
       set({ view: { kind: "section", sectionIndex: index }, hoveredSeat: null }),
-    back: () => set({ view: { kind: "overview" }, hoveredSeat: null }),
+    enterSeat: (seatIndex, sectionIndex) =>
+      set({
+        view: { kind: "seat", sectionIndex, seatIndex },
+        hoveredSeat: null,
+        hoveredSection: null,
+      }),
+    back() {
+      const { view } = state;
+      if (view.kind === "seat") {
+        set({ view: { kind: "section", sectionIndex: view.sectionIndex }, hoveredSeat: null });
+      } else {
+        set({ view: { kind: "overview" }, hoveredSeat: null });
+      }
+    },
     toggleSeat(index) {
       if (state.selected.includes(index)) {
         set({ selected: state.selected.filter((i) => i !== index), notice: null });

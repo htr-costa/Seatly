@@ -142,4 +142,17 @@ describe("interaction store", () => {
     s.hoverSection(null);
     expect(s.getState().hoveredSection).toBeNull();
   });
+
+  it("goes back one step at a time: seat, section, overview", () => {
+    const s = createInteractionStore({ availability: avail() });
+    s.enterSection(2);
+    s.toggleSeat(5);
+    s.enterSeat(5, 2);
+    expect(s.getState().view).toEqual({ kind: "seat", sectionIndex: 2, seatIndex: 5 });
+    s.back();
+    expect(s.getState().view).toEqual({ kind: "section", sectionIndex: 2 });
+    s.back();
+    expect(s.getState().view).toEqual({ kind: "overview" });
+    expect(s.getState().selected).toEqual([5]);
+  });
 });

@@ -1,19 +1,29 @@
 "use client";
 
-import { getSeatInfo, getSectionOrder, getSectionSummary, type Venue } from "@seatly/venue-core";
+import {
+  getAdjacentSection,
+  getSeatInfo,
+  getSectionOrder,
+  getSectionSummary,
+  type Venue,
+} from "@seatly/venue-core";
 import { useEffect, useMemo, useRef, useState, type CSSProperties } from "react";
 import type { InteractionStore } from "../interaction/store";
-import { isRealPointerMove, type InputEvent } from "./input-mode";
 import { announceSeat, announceSection } from "./announce";
+import { isRealPointerMove, type InputEvent } from "./input-mode";
 import { moveSeat, nextSection, type SeatMove } from "./navigation";
 
 export interface KeyboardLayerProps {
   venue: Venue;
   store: InteractionStore;
   getAvailability: () => Uint8Array;
-  /** Same handler as the mouse: detail 1 toggles, detail 2 selects and opens the view. */
-  onSeatAction: (seatIndex: number, detail: number) => void;
-  /** Reports which input was used last, so the tooltip can anchor to a fixed spot. */
+  onToggleSeat: (seatIndex: number) => void;
+  /** Selects the seat and sits in it. */
+  onDive: (seatIndex: number) => void;
+  /** Turns the head in a seat, radians. */
+  onLook: (yaw: number, pitch: number) => void;
+  onZoom: (factor: number) => void;
+  /** Reports which input was used last. */
   onInputChange: (event: InputEvent) => void;
 }
 
@@ -26,29 +36,27 @@ const VISUALLY_HIDDEN: CSSProperties = {
   whiteSpace: "nowrap",
 };
 
-const ARROWS: Record<string, { move: SeatMove; dir: 1 | -1 }> = {
-  ArrowLeft: { move: "left", dir: -1 },
-  ArrowRight: { move: "right", dir: 1 },
-  ArrowUp: { move: "up", dir: -1 },
-  ArrowDown: { move: "down", dir: 1 },
+const ARROWS: Record<string, { move: SeatMove; x: number; y: number }> = {
+  ArrowLeft: { move: "left", x: -1, y: 0 },
+  ArrowRight: { move: "right", x: 1, y: 0 },
+  ArrowUp: { move: "up", x: 0, y: 1 },
+  ArrowDown: { move: "down", x: 0, y: -1 },
 };
+/** Head turn per key press, radians. */
+const LOOK_STEP = 0.16;
+const ZOOM_STEP = 1.18;
 
 /**
  * Keyboard navigation for the focusable parent container, plus an aria-live region.
- * Focus is shown through the store's hover state, so outline and tooltip are shared with the mouse.
+ * Focus is shown through the store's hover state, so highlight and tag are shared with the mouse.
  */
-export function KeyboardLayer({
-  venue,
-  store,
-  getAvailability,
-  onSeatAction,
-  onInputChange,
-}: KeyboardLayerProps) {
+export function KeyboardLayer(props: KeyboardLayerProps) {
+  const { venue, store } = props;
   const [message, setMessage] = useState("");
   const regionRef = useRef<HTMLDivElement>(null);
   const order = useMemo(() => getSectionOrder(venue), [venue]);
-  const latest = useRef({ getAvailability, onSeatAction, onInputChange });
-  latest.current = { getAvailability, onSeatAction, onInputChange };
+  const latest = useRef(props);
+  latest.current = props;
 
   useEffect(() => {
     const container = regionRef.current?.parentElement;
@@ -57,22 +65,27 @@ export function KeyboardLayer({
     const firstAvailable = (sectionIndex: number): number | null => {
       const availability = latest.current.getAvailability();
       const s = venue.sections[sectionIndex]!;
-      for (let i = s.seatStart; i < s.seatStart + s.seatCount; i++) {
-        if (availability[i] !== 0) return i;
+      // Start in the middle of the section, where the camera looks.
+      const row = s.rows[Math.floor(s.rows.length / 2)]!;
+      const middle = row.seatStart + Math.floor(row.seatCount / 2);
+      for (let step = 0; step < s.seatCount; step++) {
+        for (const i of [middle + step, middle - step]) {
+          if (i < s.seatStart || i >= s.seatStart + s.seatCount) continue;
+          if (availability[i] !== 0) return i;
+        }
       }
       return null;
     };
-    const focusSeat = (seat: number | null) => {
-      store.hoverSeat(seat);
-      if (seat === null) return;
-      const availability = latest.current.getAvailability();
-      setMessage(
-        announceSeat(
-          getSeatInfo(venue, seat),
-          store.getState().selected.includes(seat),
-          availability[seat] !== 0,
-        ),
+    const describeSeat = (seat: number) =>
+      announceSeat(
+        getSeatInfo(venue, seat),
+        store.getState().selected.includes(seat),
+        latest.current.getAvailability()[seat] !== 0,
       );
+    const focusSeat = (seat: number | null) => {
+      store.hoverSection(null);
+      store.hoverSeat(seat);
+      if (seat !== null) setMessage(describeSeat(seat));
     };
     const focusSection = (index: number) => {
       store.hoverSection(index);
@@ -81,53 +94,97 @@ export function KeyboardLayer({
       );
     };
 
+    /** Returns whether the key did something. */
+    const press = (key: string): boolean => {
+      const { view, hoveredSection, hoveredSeat, selected } = store.getState();
+      const used = () => latest.current.onInputChange("key");
+      const arrow = ARROWS[key];
+      const activation = key === "Enter" || key === " ";
+
+      if (key === "+" || key === "=" || key === "-") {
+        latest.current.onZoom(key === "-" ? ZOOM_STEP : 1 / ZOOM_STEP);
+        return true;
+      }
+      if (key === "Escape") {
+        if (view.kind === "overview") return false;
+        store.back();
+        used();
+        if (view.kind === "seat") focusSeat(view.seatIndex);
+        else focusSection(view.sectionIndex);
+        return true;
+      }
+
+      if (view.kind === "overview") {
+        if (arrow) {
+          used();
+          if (hoveredSection === null || arrow.x !== 0) {
+            focusSection(
+              nextSection(sameRing(hoveredSection), hoveredSection, arrow.x < 0 ? -1 : 1),
+            );
+          } else {
+            focusSection(getAdjacentSection(venue, hoveredSection, arrow.y > 0 ? 1 : -1));
+          }
+          return true;
+        }
+        if (activation && hoveredSection !== null) {
+          used();
+          store.enterSection(hoveredSection);
+          focusSeat(firstAvailable(hoveredSection));
+          return true;
+        }
+        return false;
+      }
+
+      if (view.kind === "section") {
+        if (arrow) {
+          used();
+          const seat = hoveredSeat ?? firstAvailable(view.sectionIndex);
+          if (seat === null) return true;
+          const availability = latest.current.getAvailability();
+          focusSeat(hoveredSeat === null ? seat : moveSeat(venue, availability, seat, arrow.move));
+          return true;
+        }
+        if (hoveredSeat === null) return false;
+        if (key === " ") {
+          used();
+          latest.current.onToggleSeat(hoveredSeat);
+          focusSeat(hoveredSeat);
+          return true;
+        }
+        if (key === "Enter" || key === "v" || key === "V") {
+          used();
+          latest.current.onDive(hoveredSeat);
+          setMessage(`View from seat. ${describeSeat(hoveredSeat)}`);
+          return true;
+        }
+        return false;
+      }
+
+      if (arrow) {
+        // Yaw grows to the left of the picture.
+        latest.current.onLook(-arrow.x * LOOK_STEP, arrow.y * LOOK_STEP * 0.7);
+        return true;
+      }
+      if (key === " ") {
+        latest.current.onToggleSeat(view.seatIndex);
+        const now = store.getState().selected !== selected;
+        if (now) setMessage(describeSeat(view.seatIndex));
+        return true;
+      }
+      return false;
+    };
+    /** Left and right walk around the ring of the focused section. */
+    const sameRing = (current: number | null): number[] => {
+      const tierId = venue.sections[current ?? order[0]!]!.tierId;
+      return order.filter((i) => venue.sections[i]!.tierId === tierId);
+    };
+
     const onKeyDown = (e: KeyboardEvent) => {
       if (e.altKey || e.ctrlKey || e.metaKey) return;
       const onButton = e.target !== container && (e.target as HTMLElement).closest("button");
-      const activation = e.key === "Enter" || e.key === " ";
-      if (onButton && activation) return; // the button's own activation wins
-      const state = store.getState();
-      let handled = true;
-
-      if (e.key === "Escape") {
-        if (state.view.kind !== "section") return;
-        const from = state.view.sectionIndex;
-        store.back();
-        latest.current.onInputChange("key");
-        focusSection(from);
-      } else if (e.key in ARROWS) {
-        const { move, dir } = ARROWS[e.key]!;
-        latest.current.onInputChange("key");
-        if (state.view.kind === "overview") {
-          focusSection(nextSection(order, state.hoveredSection, dir));
-        } else {
-          const cur = state.hoveredSeat ?? firstAvailable(state.view.sectionIndex);
-          if (cur === null) return;
-          focusSeat(
-            state.hoveredSeat === null
-              ? cur
-              : moveSeat(venue, latest.current.getAvailability(), cur, move),
-          );
-        }
-      } else if (activation) {
-        latest.current.onInputChange("key");
-        if (state.view.kind === "overview") {
-          if (state.hoveredSection === null) return;
-          const target = state.hoveredSection;
-          store.enterSection(target);
-          focusSeat(firstAvailable(target));
-        } else if (state.hoveredSeat !== null) {
-          latest.current.onSeatAction(state.hoveredSeat, 1);
-          focusSeat(state.hoveredSeat);
-        }
-      } else if ((e.key === "v" || e.key === "V") && state.view.kind === "section") {
-        if (state.hoveredSeat === null) return;
-        latest.current.onSeatAction(state.hoveredSeat, 2);
-        focusSeat(state.hoveredSeat);
-      } else {
-        handled = false;
-      }
-      if (handled) e.preventDefault();
+      // The button's own activation wins.
+      if (onButton && (e.key === "Enter" || e.key === " ")) return;
+      if (press(e.key)) e.preventDefault();
     };
     const onFocusOut = (e: FocusEvent) => {
       if (e.relatedTarget instanceof Node && container.contains(e.relatedTarget)) return;
