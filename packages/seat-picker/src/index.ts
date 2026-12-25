@@ -19,3 +19,6 @@ export type { QualityPreset, QualitySettings } from "./quality";
 export { getQualitySettings } from "./quality";
 export { NightLighting } from "./NightLighting";
 export type { NightLightingProps } from "./NightLighting";
+export type { InteractionState, InteractionStore, View } from "./interaction/store";
+export { createInteractionStore, MAX_SELECTED_SEATS } from "./interaction/store";
+export { useInteraction } from "./interaction/use-interaction";
