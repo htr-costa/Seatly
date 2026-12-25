@@ -4,6 +4,8 @@ import { BufferAttribute, BufferGeometry } from "three";
 /** Cross-section point: meters outward from the outline, and height. */
 export type ProfilePoint = readonly [offset: number, y: number];
 
+export type Point = readonly [x: number, y: number, z: number];
+
 /** Accumulates triangles with position, normal and uv, and builds one indexed geometry. */
 export class MeshBuilder {
   private positions: number[] = [];
@@ -46,6 +48,30 @@ export class MeshBuilder {
       this.vertex(...at(i), n[0] / l, n[1] / l, n[2] / l, this.uvs[2 * i]!, this.uvs[2 * i + 1]!);
     const [i, j, k, m] = [copy(a), copy(b), copy(c), copy(d)];
     this.index.push(i, j, k, i, k, m);
+  }
+
+  /** Flat quad through four corners in order, turned so that its front looks `toward` a direction. */
+  quad(
+    corners: readonly [Point, Point, Point, Point],
+    uvs: ReadonlyArray<readonly [number, number]>,
+    toward: Point,
+  ): this {
+    const [p, q, , s] = corners;
+    const e = [q[0] - p[0], q[1] - p[1], q[2] - p[2]] as const;
+    const f = [s[0] - p[0], s[1] - p[1], s[2] - p[2]] as const;
+    const n = [
+      e[1] * f[2] - e[2] * f[1],
+      e[2] * f[0] - e[0] * f[2],
+      e[0] * f[1] - e[1] * f[0],
+    ] as const;
+    const away = n[0] * toward[0] + n[1] * toward[1] + n[2] * toward[2] < 0;
+    const l = (Math.hypot(...n) || 1) * (away ? -1 : 1);
+    const [a, b, c, d] = corners.map((v, i) =>
+      this.vertex(...v, n[0] / l, n[1] / l, n[2] / l, uvs[i]![0], uvs[i]![1]),
+    ) as [number, number, number, number];
+    if (away) this.index.push(a, c, b, a, d, c);
+    else this.index.push(a, b, c, a, c, d);
+    return this;
   }
 
   /**

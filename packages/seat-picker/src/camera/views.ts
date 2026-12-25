@@ -12,8 +12,8 @@ export const SECTION_FOV = 40;
 export const SEAT_FOV = 60;
 
 const OVERVIEW_ELEVATION = 47 * DEG;
-/** The long side with the sun faces the upper right of a wide screen. */
-const OVERVIEW_AZIMUTH_WIDE = 38 * DEG;
+/** The sun is at the top of a wide screen, and the name on the near wall can be read. */
+const OVERVIEW_AZIMUTH_WIDE = 28 * DEG;
 /** On a tall screen the pitch points up the screen, which fills it best. */
 const OVERVIEW_AZIMUTH_TALL = 66 * DEG;
 

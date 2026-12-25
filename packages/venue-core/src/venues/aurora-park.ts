@@ -234,6 +234,8 @@ export const auroraPark: VenueConfig = {
     ],
     hospitality: { tierId: "upper", boxWidth: 3.6 },
     harbor: { centerU: NORTH_CENTER },
+    // Toward the city, on the axis of the sun.
+    entrance: { centerU: NORTH_CENTER + 0.5 },
   },
 };
 

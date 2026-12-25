@@ -20,11 +20,11 @@ function ringLampRow(shape: BowlShape) {
 /** Meters from the middle of a way onto the square to the food stalls beside it. */
 export const STALL_ASIDE = 9.5;
 
-/** Where on the perimeter the crossings are. */
+/** Where on the perimeter the crossings are. One is on each axis of the stadium. */
 export function crossings(shape: BowlShape): number[] {
   const { offset, perimeter } = ringLampRow(shape);
   return Array.from({ length: CROSSINGS }, (_, i) =>
-    shape.outline.paramAtArc(((i + 0.5) / CROSSINGS) * perimeter, offset),
+    shape.outline.paramAtArc((i / CROSSINGS) * perimeter, offset),
   );
 }
 
@@ -45,7 +45,7 @@ export function stalls(shape: BowlShape) {
 export function ringLamps(shape: BowlShape): Lamp[] {
   const { offset, perimeter, count } = ringLampRow(shape);
   return Array.from({ length: count }, (_, i) => {
-    const u = shape.outline.paramAtArc((i / count) * perimeter, offset);
+    const u = shape.outline.paramAtArc(((i + 0.5) / count) * perimeter, offset);
     const { x, z } = shape.outline.point(u, offset);
     return { x, y: 7, z, power: 0.5, warm: true };
   });
@@ -77,8 +77,8 @@ export function createRing(part: Part, frame: Frame, shape: BowlShape, shared: S
   float o = bowlOffset(vWorld.xz) - ${square.toFixed(3)};
   float a = vUv.x;
   // Meters to the nearest crossing and to the nearest lamp.
-  float crossing = abs(fract(a / ${(perimeter / CROSSINGS).toFixed(4)}) - 0.5) * ${(perimeter / CROSSINGS).toFixed(4)};
-  float lamp = (fract(a / ${(perimeter / count).toFixed(4)} + 0.5) - 0.5) * ${(perimeter / count).toFixed(4)};
+  float crossing = abs(fract(a / ${(perimeter / CROSSINGS).toFixed(4)} + 0.5) - 0.5) * ${(perimeter / CROSSINGS).toFixed(4)};
+  float lamp = (fract(a / ${(perimeter / count).toFixed(4)}) - 0.5) * ${(perimeter / count).toFixed(4)};
   float fine = 1.0 - smoothstep(0.7, 1.5, px);
   vec3 surface = vec3(0.070, 0.086, 0.130);
   float dash = smoothstep(0.0, 0.3, 0.32 - abs(fract(a / 8.0) - 0.5));

@@ -5,6 +5,7 @@ import {
   DataTexture,
   LinearFilter,
   LinearMipmapLinearFilter,
+  NoColorSpace,
   RepeatWrapping,
   SRGBColorSpace,
   type Texture,
@@ -133,6 +134,69 @@ export function scoreboardTexture(event: EventInfo | undefined, venueName: strin
       ctx.fillText(venueName, 512, 328, 960);
     }
   }
+  return toTexture(ctx, false);
+}
+
+/**
+ * The name on the outer wall: the letters in red and their glow in green. `aspect` is width by
+ * height of the picture, `fill` the share of its width the letters take.
+ */
+export function nameTexture(name: string): { texture: Texture; aspect: number; fill: number } {
+  const [width, height, margin] = [2048, 384, 110];
+  const ctx = canvas(width, height);
+  if (ctx) {
+    ctx.fillStyle = "#000000";
+    ctx.fillRect(0, 0, width, height);
+    ctx.textAlign = "center";
+    ctx.textBaseline = "alphabetic";
+    const room = width - 2 * margin;
+    ctx.font = `400 200px ${FONT}`;
+    const size = Math.min(210, (200 * room) / ctx.measureText(name).width);
+    ctx.font = `400 ${size}px ${FONT}`;
+    const base = height / 2 + size * 0.36;
+    ctx.globalCompositeOperation = "lighter";
+    ctx.fillStyle = "#00ff00";
+    ctx.shadowColor = "#00ff00";
+    for (const blur of [70, 34]) {
+      ctx.shadowBlur = blur;
+      ctx.fillText(name, width / 2, base);
+    }
+    ctx.shadowBlur = 0;
+    ctx.fillStyle = "#ff0000";
+    ctx.fillText(name, width / 2, base);
+  }
+  const texture = toTexture(ctx, false);
+  // Coverage, not a color.
+  texture.colorSpace = NoColorSpace;
+  return { texture, aspect: width / height, fill: (width - 2 * margin) / width };
+}
+
+/** The letters of the gates side by side, each on a ticket stub with bitten edges. */
+export function gateTexture(labels: readonly string[]): Texture {
+  const [w, h] = [160, 192];
+  const ctx = canvas(w * labels.length, h);
+  labels.forEach((label, i) => {
+    if (!ctx) return;
+    const x = i * w;
+    ctx.fillStyle = ICE;
+    ctx.beginPath();
+    ctx.roundRect(x + 10, 6, w - 20, h - 12, 14);
+    ctx.fill();
+    ctx.textAlign = "center";
+    ctx.textBaseline = "alphabetic";
+    ctx.fillStyle = INK;
+    ctx.font = `400 24px ${FONT}`;
+    ctx.fillText("Gate", x + w / 2, 40);
+    ctx.font = `400 104px ${FONT}`;
+    ctx.fillText(label, x + w / 2, 160, w - 44);
+    ctx.globalCompositeOperation = "destination-out";
+    for (const side of [10, w - 10]) {
+      ctx.beginPath();
+      ctx.arc(x + side, 56, 11, 0, 2 * Math.PI);
+      ctx.fill();
+    }
+    ctx.globalCompositeOperation = "source-over";
+  });
   return toTexture(ctx, false);
 }
 

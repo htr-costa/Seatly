@@ -1,4 +1,6 @@
+import type { Vec2 } from "@seatly/venue-core";
 import { BackSide, SphereGeometry } from "three";
+import { FLAG_ASIDE, planBuilding } from "./building";
 import { CITY_RADIUS, NIGHT, PLAZA_WIDTH, stalls } from "./city";
 import { glslColor, HORIZON, type SharedUniforms } from "./glsl";
 import { sceneMaterial } from "./materials";
@@ -7,64 +9,11 @@ import { outlineSamples, type BowlShape } from "./shape";
 import { sparks, type Lamp } from "./sparks";
 import { MeshBuilder } from "./sweep";
 
-/** Spacing of the facade fins, meters. */
-const FIN = 2.4;
 /** Lamp post rings of the plaza: distance from the facade and spacing, meters. */
 const LAMP_RINGS = [
   { distance: 10, spacing: 15 },
   { distance: 35, spacing: 21 },
 ];
-
-function facade(part: Part, shape: BowlShape, shared: SharedUniforms): void {
-  const { parapet } = shape;
-  const samples = outlineSamples(shape.config, 16, 2);
-  const lean = 2.2;
-  part.add(
-    new MeshBuilder()
-      .sweep(shape.outline, samples, [
-        [parapet.outer, parapet.y],
-        [parapet.outer - lean, 0],
-      ])
-      .build(),
-    sceneMaterial({
-      shared,
-      haze: false,
-      fragment: /* glsl */ `
-  float h = clamp(vWorld.y / ${parapet.y.toFixed(3)}, 0.0, 1.0);
-  float x = vUv.x / ${FIN.toFixed(2)};
-  float px = fwidth(x);
-  // Tall fins with light rising between them. Where the light ends draws a slow wave: a skyline.
-  float fin = smoothstep(0.30, 0.36, abs(fract(x) - 0.5));
-  fin = mix(fin, 0.4, smoothstep(0.3, 0.9, px));
-  float bay = floor(x);
-  float wave = 0.52 + 0.17 * sin(vUv.x * 0.031 + 1.0) + 0.09 * sin(vUv.x * 0.083);
-  wave += 0.10 * (mix(hash11(bay), 0.5, smoothstep(0.3, 0.9, px)) - 0.5);
-  float light = 1.0 - smoothstep(wave - 0.34, wave, h);
-  vec3 low = ${glslColor("#ffb066")} * 1.25;
-  vec3 high = ${glslColor("#e2413a")};
-  vec3 lamp = mix(low, high, smoothstep(0.0, wave, h));
-  vec3 shell = ${glslColor("#1a2648")} * (0.35 + 0.35 * fin);
-  color = shell + lamp * light * (1.0 - 0.86 * fin) * 0.95;
-  // Floor slabs cross the light.
-  color *= 1.0 - 0.45 * smoothstep(0.44, 0.48, abs(fract(vWorld.y / 5.2) - 0.5)) * light;`,
-    }),
-  );
-  // One pale line closes the wall against the night.
-  const rim = new MeshBuilder().sweep(shape.outline, samples, [
-    [parapet.outer - 0.1, parapet.y + 0.05],
-    [parapet.outer + 0.5, parapet.y + 0.05],
-    [parapet.outer + 0.5, parapet.y - 0.7],
-  ]);
-  part.add(
-    rim.build(),
-    sceneMaterial({
-      shared,
-      haze: false,
-      fragment: /* glsl */ `
-  color = mix(${glslColor("#2a3860")}, ${glslColor("#cfeaf5")} * 1.1, step(abs(vNormal.y), 0.5));`,
-    }),
-  );
-}
 
 /** Texture coordinates from here on mark the stalls in the mesh of the lamp posts. */
 const STALL_UV = 100;
@@ -96,6 +45,41 @@ function stall(b: MeshBuilder, x: number, z: number, n: { x: number; z: number }
   }
 }
 
+/**
+ * GLSL for the reflection of the glass sun on the square, as on water: broken streaks close to
+ * the doors, and rays that run out over the paving. x is how
+ * much light, y its color, z where no lamps stand and w the dark paving under it.
+ */
+function sunOnGround(p: Vec2, n: Vec2, radius: number, front: number): string {
+  const f = (x: number) => x.toFixed(4);
+  return /* glsl */ `
+vec4 sunOnGround(vec2 w) {
+  vec2 q = w - vec2(${f(p.x)}, ${f(p.z)});
+  vec2 c = vec2(dot(q, vec2(${f(n.z)}, ${f(-n.x)})), dot(q, vec2(${f(n.x)}, ${f(n.z)})) - ${f(front)});
+  float d = length(c);
+  float side = step(0.0, dot(w, vec2(${f(n.x)}, ${f(n.z)})));
+  float place = side * (1.0 - smoothstep(${f(FLAG_ASIDE + 4)}, ${f(FLAG_ASIDE + 8)}, abs(c.x)));
+  // Courses of 1.2 m. Farther from the doors the streaks are thinner, shorter and more broken.
+  float row = c.y / 1.2;
+  float k = floor(row);
+  float t = clamp(c.y / ${f(radius)}, 0.0, 1.0);
+  float thick = mix(0.94, 0.34, t);
+  float line = mix(1.0 - smoothstep(thick - 0.1, thick, fract(row)), thick, smoothstep(0.3, 0.9, fwidth(row)));
+  float wide = sqrt(max(1.0 - t * t, 0.0)) * ${f(radius)} * (0.72 + 0.42 * hash11(k + 3.0));
+  float shift = (hash11(k + 17.0) - 0.5) * 5.0 * t;
+  float broken = smoothstep(0.30, 0.42, noise2(vec2(c.x * 0.16 + k * 7.3, k)) + 0.5 * (1.0 - t));
+  float streak = line * broken * (1.0 - smoothstep(wide - 1.2, wide + 0.4, abs(c.x + shift)));
+  float a = atan(max(c.y, 0.0), c.x) / 3.14159 * 14.0;
+  float ray = smoothstep(0.0, 0.06, abs(fract(a * 0.5) - 0.5) - 0.25);
+  float reach = smoothstep(${f(radius + 1)}, ${f(radius + 1.6)}, d) * (1.0 - smoothstep(${f(radius + 3)}, ${f(radius + 26)}, d));
+  float ahead = step(0.0, c.y);
+  float light = ahead * side * (streak * mix(0.85, 0.5, t) + ray * reach * 0.36);
+  float dark = side * (1.0 - smoothstep(${f(radius * 0.8)}, ${f(radius + 27)}, d)) * 0.85;
+  return vec4(light, smoothstep(0.1, 0.95, d / ${f(radius)}), place, dark);
+}
+`;
+}
+
 function plaza(part: Part, shape: BowlShape, shared: SharedUniforms): void {
   const inner = shape.parapet.outer - 3;
   const outer = shape.parapet.outer + PLAZA_WIDTH;
@@ -104,6 +88,14 @@ function plaza(part: Part, shape: BowlShape, shared: SharedUniforms): void {
     const perimeter = shape.outline.perimeter(offset);
     return { offset, perimeter, count: Math.round(perimeter / r.spacing) };
   });
+
+  const { main } = planBuilding(shape);
+  const at = main && { p: shape.outline.point(main.u, 0), n: shape.outline.normal(main.u) };
+  /** The sun of the main entrance lies on the paving in front of it: no lamps there. */
+  const onCarpet = (x: number, z: number) =>
+    at !== null &&
+    x * at.n.x + z * at.n.z > 0 &&
+    Math.abs((x - at.p.x) * at.n.z - (z - at.p.z) * at.n.x) < FLAG_ASIDE + 6;
 
   // Each vertex carries its share of every lamp ring's perimeter, so pools land under the lamps.
   const samples = outlineSamples(shape.config, 18, 4);
@@ -149,11 +141,13 @@ function plaza(part: Part, shape: BowlShape, shared: SharedUniforms): void {
     sceneMaterial({
       shared,
       haze: false,
+      header: main && at ? sunOnGround(at.p, at.n, main.radius, main.front) : "",
       fragment: /* glsl */ `
   float o = bowlOffset(vWorld.xz);
   float pools = 0.0;
   ${pool(0)}
   ${pool(1)}
+  ${main ? `vec4 sunrise = sunOnGround(vWorld.xz);\n  pools *= 1.0 - sunrise.z;` : ""}
   float t = (o - ${shape.parapet.outer.toFixed(3)}) / ${PLAZA_WIDTH.toFixed(1)};
   float grain = noise2(vWorld.xz * 0.11 + 4.0);
   // Slate paving in broad courses that follow the building, like ripples around it.
@@ -166,6 +160,7 @@ function plaza(part: Part, shape: BowlShape, shared: SharedUniforms): void {
   color = stone * (0.22 + 0.46 * pools);
   color += ${glslColor("#ff6a48")} * spill * mix(0.55, 0.26, pale);
   color += ${glslColor("#bcd8f2")} * 0.06 * pools * pools;
+  ${main ? `color = mix(color, stone * 0.3, sunrise.w);\n  color += mix(${glslColor("#ffb066")}, ${glslColor("#ff5d45")}, sunrise.y) * sunrise.x;` : ""}
   // Contact shadow at the foot of the wall.
   color *= 0.45 + 0.55 * smoothstep(-2.4, 1.6, o - ${shape.parapet.outer.toFixed(3)});
   // A pale curb closes the square toward the ring road.
@@ -184,6 +179,7 @@ function plaza(part: Part, shape: BowlShape, shared: SharedUniforms): void {
         shape.outline.paramAtArc((i / r.count) * r.perimeter, r.offset),
         r.offset,
       );
+      if (onCarpet(p.x, p.z)) continue;
       poles.bar([p.x, 0, p.z], [p.x, 6.4, p.z], 0.16);
       heads.push({ x: p.x, y: 6.6, z: p.z, power: 1 });
     }
@@ -234,11 +230,10 @@ function sky(part: Part, shared: SharedUniforms): void {
   mesh.frustumCulled = false;
 }
 
-/** What surrounds the bowl: facade, lit square and sky. */
+/** What surrounds the building: the lit square and the sky. */
 export function createExterior(shape: BowlShape, shared: SharedUniforms): Part {
   const part = new Part();
   sky(part, shared);
   plaza(part, shape, shared);
-  facade(part, shape, shared);
   return part;
 }
