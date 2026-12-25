@@ -43,6 +43,7 @@ export const HUD_CSS = `
     radial-gradient(90% 34% at 0% 100%, rgba(5, 7, 13, 0.78), transparent 100%),
     radial-gradient(70% 30% at 100% 100%, rgba(5, 7, 13, 0.62), transparent 100%),
     linear-gradient(to top, rgba(5, 7, 13, 0.6), transparent 24%),
+    radial-gradient(44% 22% at 100% 0%, rgba(5, 7, 13, 0.7), transparent 100%),
     linear-gradient(to bottom, rgba(5, 7, 13, 0.62), transparent 17%);
 }
 .seatly-cut { position: absolute; inset: 0; pointer-events: none; background: #07090F; animation: seatly-cut 260ms ease-out both; }

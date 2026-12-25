@@ -1,10 +1,17 @@
 import { auroraPark } from "@seatly/venue-core";
 import { describe, expect, it } from "vitest";
+import { EYE_HEIGHT } from "../camera/views";
 import { getBowlShape, offsetAt, outlineSamples } from "./shape";
 
 const shape = getBowlShape(auroraPark);
 
 describe("getBowlShape", () => {
+  it("hangs the scoreboards above the view from the last row to the opposite one", () => {
+    const { scoreboard, roof, rings } = shape;
+    expect(scoreboard.y).toBeGreaterThan(rings.at(-1)!.top + EYE_HEIGHT);
+    expect(scoreboard.y + scoreboard.height).toBeLessThan(roof.innerY);
+  });
+
   it("orders the rings from the lowest up, whatever the config order", () => {
     const reversed = getBowlShape({ ...auroraPark, tiers: [...auroraPark.tiers].reverse() });
     expect(reversed.rings.map((r) => r.tier.id)).toEqual(["lower", "club", "upper"]);

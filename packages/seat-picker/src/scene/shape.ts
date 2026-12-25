@@ -21,6 +21,7 @@ const ROOF_CLEARANCE = 6.4;
 const ROOF_RISE = 2.6;
 /** The roof reaches this far past the front of the top ring, toward the pitch. */
 const ROOF_REACH = 2.5;
+const SCOREBOARD = { width: 17, height: 6.2, drop: 0.4 };
 const PARAPET_WIDTH = 3.2;
 const PARAPET_RISE = 1.4;
 
@@ -62,6 +63,8 @@ export type BowlShape = {
   roof: { inner: number; outer: number; innerY: number; outerY: number };
   /** Top of the outer wall. */
   parapet: { inner: number; outer: number; y: number };
+  /** Boards hanging from the roof edge over each end: lower edge and size. */
+  scoreboard: { y: number; width: number; height: number };
 };
 
 export function getBowlShape(config: VenueConfig): BowlShape {
@@ -108,6 +111,12 @@ export function getBowlShape(config: VenueConfig): BowlShape {
     rings,
     roof: { inner: top.front - ROOF_REACH, outer, innerY: outerY + ROOF_RISE, outerY },
     parapet: { inner: outer, outer: outer + PARAPET_WIDTH, y: outerY + PARAPET_RISE },
+    // Above the line from the last row to the opposite one, so the board hides no seat and no grass.
+    scoreboard: {
+      y: outerY + ROOF_RISE - SCOREBOARD.drop - SCOREBOARD.height,
+      width: SCOREBOARD.width,
+      height: SCOREBOARD.height,
+    },
   };
 }
 

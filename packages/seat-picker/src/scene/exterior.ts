@@ -380,6 +380,9 @@ varying vec3 vLocal;
 varying vec3 vN;
 varying float vId;
 void main() {
+  // Interpolation leaves noise in the last bits, which a hash would turn into broken windows.
+  float id = floor(vId + 0.5);
+  vec3 face = floor(vN + 0.5);
   bool roofTop = vN.y > 0.5;
   // A grid of small windows on the walls; skylights and terrace lamps on the roofs.
   vec2 wall = abs(vN.x) > 0.5 ? vLocal.zy : vLocal.xy;
@@ -387,15 +390,16 @@ void main() {
   vec2 cell = floor(grid);
   vec2 inCell = abs(fract(grid) - 0.5);
   float px = max(fwidth(grid.x), fwidth(grid.y));
-  float shape = smoothstep(0.26 + px * 0.5, 0.26 - px * 0.5, max(inCell.x, inCell.y));
-  float r = hash21(cell + vId * 7.31 + vN.xz * 13.0);
-  float busy = hash11(vId * 1.7);
-  float chance = roofTop ? 0.10 : 0.13 + 0.24 * busy * busy;
+  // Soft edges and a modest peak: hard, bright dots would crawl and pulse while the camera turns.
+  float shape = smoothstep(0.24 + px * 0.95, 0.24 - px * 0.95, mix(length(inCell), max(inCell.x, inCell.y), 0.6));
+  float r = hash21(cell + id * 7.31 + face.xz * 13.0);
+  float busy = hash11(id * 1.7);
+  float chance = roofTop ? 0.12 : 0.17 + 0.32 * busy * busy;
   float on = step(1.0 - chance, r);
-  vec3 tint = mix(vec3(1.0, 0.76, 0.58), vec3(0.72, 0.80, 1.0), step(0.30, hash21(cell.yx + vId)));
-  float light = on * shape * (0.7 + 1.9 * hash21(cell * 3.1 + vId));
+  vec3 tint = mix(vec3(1.0, 0.76, 0.58), vec3(0.72, 0.80, 1.0), step(0.30, hash21(cell.yx + id)));
+  float light = on * shape * (0.7 + 1.5 * hash21(cell * 3.1 + id));
   // Windows smaller than a pixel melt into an even glimmer instead of sparkling.
-  light = mix(light, chance * 0.3, smoothstep(0.45, 1.1, px));
+  light = mix(light, chance * 0.3, smoothstep(0.35, 0.9, px));
   ${fade}
   vec3 color = ${glslColor("#12121c")} * (roofTop ? 0.9 : 0.6);
   color += ${glslColor("#7a5060")} * 0.05 * exp(-max(vWorld.y, 0.0) * 0.15);

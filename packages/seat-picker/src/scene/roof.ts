@@ -249,7 +249,7 @@ function glowCurtain(part: Part, shape: BowlShape, shared: SharedUniforms): void
   );
 }
 
-/** One board over each end, just under the roof edge and above every sight line. */
+/** One board over each end. Both faces show the score: the stand behind reads it from below. */
 function scoreboards(
   part: Part,
   shape: BowlShape,
@@ -257,9 +257,7 @@ function scoreboards(
   event: EventInfo | undefined,
 ): void {
   const texture = part.own(scoreboardTexture(event, shape.config.name));
-  const width = 21;
-  const height = 7.8;
-  const y = shape.roof.innerY - 0.8 - height;
+  const { y, width, height } = shape.scoreboard;
   const faces = new MeshBuilder();
   const frame = new MeshBuilder();
   for (const side of [-1, 1]) {
@@ -267,23 +265,26 @@ function scoreboards(
     const z = 0;
     // The face looks at the pitch center.
     const yaw = side === 1 ? -Math.PI / 2 : Math.PI / 2;
-    const [s, c] = [Math.sin(yaw), Math.cos(yaw)];
-    const at = (u: number, v: number) =>
-      faces.vertex(
-        x + (u - 0.5) * width * c + 0.36 * s,
-        y + v * height,
-        z - (u - 0.5) * width * s + 0.36 * c,
-        s,
-        0,
-        c,
-        u,
-        v,
-      );
-    const [i, j, k, l] = [at(0, 0), at(1, 0), at(1, 1), at(0, 1)];
-    faces.triangle(i, j, k);
-    faces.triangle(i, k, l);
+    for (const turn of [yaw, yaw + Math.PI]) {
+      const [s, c] = [Math.sin(turn), Math.cos(turn)];
+      const at = (u: number, v: number) =>
+        faces.vertex(
+          x + (u - 0.5) * width * c + 0.36 * s,
+          y + v * height,
+          z - (u - 0.5) * width * s + 0.36 * c,
+          s,
+          0,
+          c,
+          u,
+          v,
+        );
+      const [i, j, k, l] = [at(0, 0), at(1, 0), at(1, 1), at(0, 1)];
+      faces.triangle(i, j, k);
+      faces.triangle(i, k, l);
+    }
     frame.box([x, y - 0.2, z], [width + 0.5, height + 0.4, 0.6], yaw);
-    for (const dz of [-7, 7]) frame.bar([x, y + height, z + dz], [x, y + height + 2, z + dz], 0.12);
+    for (const dz of [-6, 6])
+      frame.bar([x, y + height, z + dz], [x, y + height + 1.5, z + dz], 0.12);
   }
   part.add(
     frame.build(),

@@ -102,7 +102,7 @@ export function scoreboardTexture(event: EventInfo | undefined, venueName: strin
       ctx.fillText(venueName.toUpperCase(), 512, 170, 940);
     }
     ctx.fillStyle = "#a9b1c3";
-    ctx.font = `500 48px ${FONT}`;
+    ctx.font = `600 50px ${FONT}`;
     ctx.fillText(event ? event.competition.toUpperCase() : "", 512, 335);
   }
   return toTexture(ctx, false);
