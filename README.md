@@ -1,98 +1,136 @@
 # Seatly
 
-An embeddable 3D seat picker for ticketing. Open the stadium as a cinematic night scene, hover sections, zoom in, pick an available seat, and see the view from that seat before you pay.
+A 3D seat picker for ticket shops. Buyers fly through the stadium, pick a seat and see the view from it before they pay.
 
-## The problem
+![Aurora Park at night, seen from above, with the stadium's name written in the seats of the upper tier](docs/images/overview.jpg)
 
-Ticket buyers choose seats on a flat 2D map and only discover the view after buying, often to disappointment. Seatly shows every available seat, its price and its view before the choice is made.
+Most ticket sites sell seats on a flat map. You choose a colored dot, pay, and find out on match day what you can see from there. Seatly puts the view first: every seat in the stadium has a real position, and you can sit in any free one before deciding.
 
-## What the demo shows
+This is a portfolio project. The stadium, the teams and the prices are made up, and nothing is really for sale.
 
-Seatly is a portfolio project with a public demo. The planned demo includes:
+## How it works
 
-- Two hand-made fictional venues: a football stadium and a basketball arena.
-- Section hover, zoom, seat availability (available seats in green), price and area, and a "view from seat" preview.
-- A small example shop (events, event page, seat picker, simulated checkout) that hosts the picker in a realistic context.
+**1. Find a section.** Point at a section and its free seats light up, with the price and how many are left.
 
-There is no real sales backend: payments, accounts and inventory are all simulated.
+![Section 311 lit in green on the overview, with a label showing 305 free seats from $60](docs/images/section-hover.jpg)
 
-## Status
+**2. Pick a seat.** Click the section and the camera flies down to it. Green seats are free. Taken ones are darker and sit lower, so you never have to rely on color alone.
 
-Works today: the full picking journey in Aurora Park, a fictional stadium with 41,960 seats in three rings. The home page of the demo shop opens the stadium at night; hovering a section lights its free seats and shows its price, a click flies to it, a click on a seat flies into its view, and the way back keeps the selection. Mouse, touch and keyboard all do the whole journey, and a list replaces the scene when WebGL is missing. The buy button hands the selection to the host page, which shows a simple confirmation.
+![Section 311 up close, with free seats in green and an LED board running below the stand](docs/images/section.jpg)
 
-Pending: the basketball arena, the shop pages, a mock API and the checkout. The target of 60 fps on integrated GPUs is designed for but not yet measured on such a machine; see [Performance](#performance).
+**3. Check the view.** Click a seat to sit in it, and drag to look around. If you like it, select it. If not, go back and try another: your selection stays as it was.
 
-## Stack
+![The pitch seen from row 25, seat 8 of section 311](docs/images/seat-view.jpg)
 
-TypeScript, Next.js (App Router), React Three Fiber, three.js, postprocessing, pnpm workspaces, Vitest and Playwright. See [ADR 0001](docs/adr/0001-tech-stack.md) for the choices, [ADR 0004](docs/adr/0004-rendering-stack.md) for versions and [ADR 0005](docs/adr/0005-scene-as-three-objects.md) for how the scene is built.
+It works the same way on a phone:
 
-## Structure
+![The overview, a section and the view from a seat on a phone screen](docs/images/mobile.jpg)
 
-- `packages/venue-core`: venue schema, validation, geometry generation, price zones, seat queries.
-- `packages/seat-picker`: the embeddable 3D picker component: scene, camera, picking, interface and list fallback.
-- `apps/demo-shop`: the example shop (Next.js). Mock API and checkout are planned.
+## Features
+
+- **A full stadium.** Aurora Park has 41,960 seats in three tiers, all generated from a config file.
+- **Mouse, touch and keyboard.** Each of them can do the whole journey.
+- **A list when 3D is not available.** Without WebGL, buyers choose from a plain list of sections and seats.
+- **Reduced motion.** Camera flights become simple cuts when the system asks for less movement.
+- **Quality that adapts.** The picker starts with a guess about the device and adjusts to how fast it really draws.
+- **Quiet when idle.** When nothing moves, nothing is drawn, which saves battery.
 
 ## Getting started
 
-Requires Node >=26 and pnpm. pnpm is pinned via `packageManager` in `package.json`; install it with `npm i -g pnpm` (Node 25+ no longer ships corepack).
+You need Node 26 or newer and pnpm (`npm i -g pnpm`).
 
 ```sh
-pnpm install     # also installs the git hooks
+pnpm install
 pnpm dev:shop
 ```
 
-Then open http://localhost:3000. `/dev/stadium` shows the same picker with a readout for diagnostics. Both accept `?quality=auto|high|medium|low` (default `auto`) and `?debug=1`, which exposes `window.__seatly` to scripts.
+Open http://localhost:3000. The development server is slower than the real thing, so to judge speed use a production build:
 
-For the real speed, use a production build: `pnpm build`, then `pnpm --filter @seatly/demo-shop start`.
+```sh
+pnpm build
+pnpm --filter @seatly/demo-shop start
+```
+
+Add `?quality=low`, `medium` or `high` to the address to fix the quality. The page at `/dev/stadium` shows the same picker with diagnostics.
+
+### Keyboard
+
+| Key         | Overview             | Section      | Seat view   |
+| ----------- | -------------------- | ------------ | ----------- |
+| Arrows      | Move across sections | Move by seat | Look around |
+| Enter       | Open the section     | See the view |             |
+| Space       | Open the section     | Select       | Select      |
+| Escape      |                      | Back         | Back        |
+| `+` and `-` | Zoom                 | Zoom         | Zoom        |
 
 ## Using the picker
 
+`SeatPicker` is a React component that fills its container. The packages are not published to npm yet, so for now it runs inside this workspace.
+
 ```tsx
+import { SeatPicker } from "@seatly/seat-picker";
+import {
+  auroraEvent,
+  auroraPark,
+  createAvailabilitySnapshot,
+  generateVenue,
+} from "@seatly/venue-core";
+
+const venue = generateVenue(auroraPark);
+const availability = createAvailabilitySnapshot(venue, 1); // one byte per seat, 0 is taken
+
 <SeatPicker
-  venue={venue} // generateVenue(config)
-  availability={availability} // one byte per seat, 0 is taken
-  event={event}
-  onSelectionChange={(seats) => {}}
-  onContinue={(seats) => {}} // the buy button: ids, labels and prices
-/>
+  venue={venue}
+  availability={availability}
+  event={auroraEvent}
+  onContinue={(seats) => console.log(seats)} // the buy button
+/>;
 ```
 
-It fills its container and adapts to the container's size, not the window's.
+It needs the browser, so in Next.js load it with `ssr: false`, as the [demo shop](apps/demo-shop) does.
+
+## Performance
+
+Median time per frame at 1920x1080, on an RTX 5070 with a production build:
+
+| Quality | Overview (GPU) | Section (GPU) | Seat view (GPU) | CPU        | Textures     |
+| ------- | -------------- | ------------- | --------------- | ---------- | ------------ |
+| Low     | 0.26 ms        | 0.21 ms       | 0.35 ms         | 0.2–0.3 ms | 3.5 MB       |
+| Medium  | 0.38 ms        | 0.41 ms       | 0.48 ms         | 0.3–0.4 ms | up to 117 MB |
+| High    | 0.45 ms        | 0.49 ms       | 0.62 ms         | 0.3–0.4 ms | up to 164 MB |
+
+That is a fast card, so read these numbers as a comparison between presets. The goal is 60 fps on a laptop with integrated graphics, and that has not been measured yet. On a Galaxy S22 Ultra it felt smooth in a hands-on try, without a frame counter.
+
+The scripts behind the images and the numbers are in [`apps/demo-shop/tools`](apps/demo-shop/tools): `capture.mjs`, `perf.mjs` and `record.mjs`.
+
+## Under the hood
+
+| Folder                                         | What it does                                                    |
+| ---------------------------------------------- | --------------------------------------------------------------- |
+| [`packages/venue-core`](packages/venue-core)   | Describes a venue as data and generates its seats               |
+| [`packages/seat-picker`](packages/seat-picker) | The React component: scene, camera, picking, interface and list |
+| [`apps/demo-shop`](apps/demo-shop)             | A Next.js page that hosts the picker                            |
+
+It is written in TypeScript with React, three.js and React Three Fiber. A venue is only data, and the renderer knows nothing about any particular stadium. The reasons behind this and other choices are in the [decision records](docs/adr); good places to start are [how the scene is built](docs/adr/0005-scene-as-three-objects.md) and [when it draws](docs/adr/0007-quality-and-demand-drawing.md).
 
 ## Tests
 
 ```sh
 pnpm test
-pnpm --filter @seatly/demo-shop exec playwright install chromium   # once
+pnpm --filter @seatly/demo-shop exec playwright install chromium # once
 pnpm --filter @seatly/demo-shop test:e2e
 ```
 
-The end-to-end tests run the whole journey with mouse, touch and keyboard, every quality preset, reduced motion and the list without WebGL. They use the real GPU, so they run locally only, not in `pnpm test` or CI. They reuse a dev server on port 3100 or start one.
+The end-to-end tests go through the whole journey in Chromium and need a real GPU, so they run locally and not in CI. Safari, Firefox and real screen readers have not been tested yet.
 
-## Performance
+## Status
 
-`apps/demo-shop/tools` has three scripts for the picture and its cost:
+Picking a seat works from start to finish in Aurora Park. The buy button ends in a simple confirmation, since there is no checkout yet. Next up:
 
-- `capture.mjs` saves fixed camera poses as PNG, to compare changes side by side.
-- `perf.mjs` measures GPU and CPU time per frame, draw calls, triangles and texture memory of a production build, per preset and view.
-- `record.mjs` records the whole journey as a video (needs ffmpeg).
-
-Per frame at 1920x1080 on an RTX 5070, production build, vsync off (median):
-
-| Preset | View     | GPU ms | CPU ms | Draw calls | Triangles | Textures |
-| ------ | -------- | ------ | ------ | ---------- | --------- | -------- |
-| low    | overview | 0.26   | 0.3    | 142        | 294 k     | 3.5 MB   |
-| low    | section  | 0.21   | 0.2    | 55         | 213 k     | 3.5 MB   |
-| low    | seat     | 0.35   | 0.2    | 124        | 464 k     | 3.5 MB   |
-| medium | overview | 0.38   | 0.4    | 153        | 294 k     | 101 MB   |
-| medium | section  | 0.41   | 0.3    | 66         | 428 k     | 117 MB   |
-| medium | seat     | 0.48   | 0.3    | 136        | 585 k     | 117 MB   |
-| high   | overview | 0.45   | 0.4    | 157        | 294 k     | 149 MB   |
-| high   | section  | 0.49   | 0.3    | 70         | 428 k     | 164 MB   |
-| high   | seat     | 0.62   | 0.3    | 139        | 756 k     | 164 MB   |
-
-An idle picker draws no frames. These numbers compare versions and presets; a fast GPU says little about a slow one, and no integrated GPU or phone was measured yet.
+- A basketball arena as the second venue
+- Event pages, a mock API and a simulated checkout
+- Measurements on integrated graphics and mid-range phones
 
 ## Contributing
 
-See [CONTRIBUTING.md](CONTRIBUTING.md). Design decisions are recorded in [docs/adr](docs/adr), the visual language in [DESIGN.md](DESIGN.md), and the agent workflow in [docs/agent-workflow.md](docs/agent-workflow.md).
+[CONTRIBUTING.md](CONTRIBUTING.md) explains branches, commits and checks. [DESIGN.md](DESIGN.md) covers the visual language.
