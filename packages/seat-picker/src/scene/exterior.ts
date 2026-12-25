@@ -15,8 +15,8 @@ import { Part } from "./part";
 import { outlineSamples, type BowlShape } from "./shape";
 import { MeshBuilder } from "./sweep";
 
-/** Horizontal light bands of the facade: height as a fraction of the wall. */
-const FACADE_BANDS = [0.2, 0.42, 0.64];
+/** Spacing of the facade fins, meters. */
+const FIN = 2.4;
 const PLAZA_WIDTH = 52;
 const CITY_RADIUS = 820;
 /** Lamp post rings of the plaza: distance from the facade and spacing, meters. */
@@ -25,7 +25,40 @@ const LAMP_RINGS = [
   { distance: 35, spacing: 21 },
 ];
 /** Fades scenery into the night, by distance from the stadium. Bluer than the page behind it. */
-const NIGHT = "#0b0f1a";
+const NIGHT = "#0c1430";
+/** Turn of the street grid. */
+const CITY_YAW = 0.42;
+/** Distance from the square to the quay, and from the quay to the far bank, meters. */
+const HARBOR = { margin: 34, width: 260 };
+
+/** Straight quay along the street grid: `x * dx + z * dz` grows toward the water. */
+export type Quay = { dx: number; dz: number; distance: number };
+
+/** The street direction closest to the side of the bowl that faces the water. */
+export function getQuay(shape: BowlShape): Quay | null {
+  const side = shape.config.presentation?.harbor?.centerU;
+  if (side === undefined) return null;
+  const n = shape.outline.normal(side);
+  const [s, c] = [Math.sin(CITY_YAW), Math.cos(CITY_YAW)];
+  const axes = [
+    { dx: c, dz: -s },
+    { dx: s, dz: c },
+    { dx: -c, dz: s },
+    { dx: -s, dz: -c },
+  ];
+  const { dx, dz } = axes.reduce((a, b) =>
+    b.dx * n.x + b.dz * n.z > a.dx * n.x + a.dz * n.z ? b : a,
+  );
+  const r = shape.cornerRadius;
+  // How far the square reaches in that direction.
+  const reach =
+    Math.abs(dx) * (shape.halfLength - r) +
+    Math.abs(dz) * (shape.halfWidth - r) +
+    r +
+    shape.parapet.outer +
+    PLAZA_WIDTH;
+  return { dx, dz, distance: reach + HARBOR.margin };
+}
 
 /** Deterministic pseudo-random numbers, so the city is the same on every visit. */
 function random(seed: number): () => number {
@@ -42,7 +75,6 @@ function facade(part: Part, shape: BowlShape, shared: SharedUniforms): void {
   const { parapet } = shape;
   const samples = outlineSamples(shape.config, 16, 2);
   const lean = 2.2;
-  const offsetAt = (y: number) => parapet.outer - lean * (1 - y / parapet.y);
   part.add(
     new MeshBuilder()
       .sweep(shape.outline, samples, [
@@ -54,45 +86,38 @@ function facade(part: Part, shape: BowlShape, shared: SharedUniforms): void {
       shared,
       haze: false,
       fragment: /* glsl */ `
-  float h = vWorld.y / ${parapet.y.toFixed(3)};
-  float fin = abs(fract(vUv.x / 3.1) - 0.5) * 2.0;
-  float slat = smoothstep(0.62, 0.8, fin);
-  float bay = floor(vUv.x / 3.1 + 0.5);
-  // Lit foyers behind the fins of the lower floors.
-  float floors = 0.0;
-  ${FACADE_BANDS.map((b, i) => {
-    const from = i === 0 ? 0 : FACADE_BANDS[i - 1]!;
-    return `if (h > ${(from + 0.03).toFixed(3)} && h < ${(b - 0.015).toFixed(3)}) {
-    float t = (h - ${from.toFixed(3)}) / ${(b - from).toFixed(3)};
-    floors = ${(1 - i * 0.3).toFixed(2)} * (0.35 + 0.75 * t) * (0.12 + 1.2 * pow(hash21(vec2(bay, ${i.toFixed(1)})), 1.6));
-  }`;
-  }).join("\n  ")}
-  vec3 shell = ${glslColor("#141217")} * (0.7 + 0.5 * (1.0 - h));
-  color = shell + ${glslColor("#d9905f")} * floors * (1.0 - slat * 0.9) * 0.7;
-  color += ${glslColor("#c07a66")} * 0.10 * exp(-max(vWorld.y, 0.0) * 0.12);`,
+  float h = clamp(vWorld.y / ${parapet.y.toFixed(3)}, 0.0, 1.0);
+  float x = vUv.x / ${FIN.toFixed(2)};
+  float px = fwidth(x);
+  // Tall fins with light rising between them. Where the light ends draws a slow wave: a skyline.
+  float fin = smoothstep(0.30, 0.36, abs(fract(x) - 0.5));
+  fin = mix(fin, 0.4, smoothstep(0.3, 0.9, px));
+  float bay = floor(x);
+  float wave = 0.52 + 0.17 * sin(vUv.x * 0.031 + 1.0) + 0.09 * sin(vUv.x * 0.083);
+  wave += 0.10 * (mix(hash11(bay), 0.5, smoothstep(0.3, 0.9, px)) - 0.5);
+  float light = 1.0 - smoothstep(wave - 0.34, wave, h);
+  vec3 low = ${glslColor("#ffb066")} * 1.25;
+  vec3 high = ${glslColor("#e2413a")};
+  vec3 lamp = mix(low, high, smoothstep(0.0, wave, h));
+  vec3 shell = ${glslColor("#1a2648")} * (0.35 + 0.35 * fin);
+  color = shell + lamp * light * (1.0 - 0.86 * fin) * 0.95;
+  // Floor slabs cross the light.
+  color *= 1.0 - 0.45 * smoothstep(0.44, 0.48, abs(fract(vWorld.y / 5.2) - 0.5)) * light;`,
     }),
   );
-  // Ledges that carry the light bands: they give the wall its layered silhouette.
-  const ledges = new MeshBuilder();
-  for (const b of FACADE_BANDS) {
-    const y = b * parapet.y;
-    const o = offsetAt(y);
-    ledges.sweep(shape.outline, samples, [
-      [o - 0.1, y + 0.7],
-      [o + 1.3, y + 0.7],
-      [o + 1.3, y - 0.5],
-      [o - 0.1, y - 0.5],
-    ]);
-  }
+  // One pale line closes the wall against the night.
+  const rim = new MeshBuilder().sweep(shape.outline, samples, [
+    [parapet.outer - 0.1, parapet.y + 0.05],
+    [parapet.outer + 0.5, parapet.y + 0.05],
+    [parapet.outer + 0.5, parapet.y - 0.7],
+  ]);
   part.add(
-    ledges.build(),
+    rim.build(),
     sceneMaterial({
       shared,
       haze: false,
       fragment: /* glsl */ `
-  float edge = step(abs(vNormal.y), 0.5);
-  color = mix(${glslColor("#221c20")}, ${glslColor("#ffc99c")} * 3.4, edge);
-  if (vNormal.y < -0.5) color = ${glslColor("#e39a68")} * 0.5;`,
+  color = mix(${glslColor("#2a3860")}, ${glslColor("#cfeaf5")} * 1.1, step(abs(vNormal.y), 0.5));`,
     }),
   );
 }
@@ -156,20 +181,22 @@ function plaza(part: Part, shape: BowlShape, shared: SharedUniforms): void {
   ${pool(0)}
   ${pool(1)}
   float t = (o - ${shape.parapet.outer.toFixed(3)}) / ${PLAZA_WIDTH.toFixed(1)};
-  float cloud = noise2(vWorld.xz * 0.035) * 0.65 + noise2(vWorld.xz * 0.11 + 4.0) * 0.35;
-  // Large dark patches, as if low cloud drifted over the square.
-  vec3 stone = ${glslColor("#8a657e")} * mix(0.26, 1.15, smoothstep(0.30, 0.62, cloud));
-  float joints = smoothstep(0.93, 1.0, abs(fract(o / 5.2) - 0.5) * 2.0);
-  joints *= 1.0 - smoothstep(0.1, 0.4, fwidth(o / 5.2));
-  // Light spilling from the facade, then from the lamps.
-  float spill = exp(-max(t, 0.0) * 3.2);
-  color = stone * (0.36 + 0.36 * pools) * (1.0 - 0.25 * joints);
-  color += ${glslColor("#e5835a")} * (0.62 * spill * smoothstep(0.25, 0.65, cloud) + 0.13 * pools * pools);
+  float grain = noise2(vWorld.xz * 0.11 + 4.0);
+  // Slate paving in broad courses that follow the building, like ripples around it.
+  float course = fract(o / 7.4);
+  float melt = smoothstep(0.1, 0.5, fwidth(o / 7.4));
+  float pale = mix(smoothstep(0.46, 0.5, course) * (1.0 - smoothstep(0.96, 1.0, course)), 0.5, melt);
+  vec3 stone = ${glslColor("#54669a")} * mix(0.62, 1.0, pale) * (0.86 + 0.28 * grain);
+  // The coral light of the facade runs out over the courses, brighter on the polished ones.
+  float spill = exp(-max(t, 0.0) * 4.2);
+  color = stone * (0.22 + 0.46 * pools);
+  color += ${glslColor("#ff6a48")} * spill * mix(0.55, 0.26, pale);
+  color += ${glslColor("#bcd8f2")} * 0.06 * pools * pools;
   // Contact shadow at the foot of the wall.
   color *= 0.45 + 0.55 * smoothstep(-2.4, 1.6, o - ${shape.parapet.outer.toFixed(3)});
   // The square melts into the dark ring road.
-  float rim = smoothstep(0.90, 0.98, t + 0.05 * (cloud - 0.5));
-  color = mix(color, ${glslColor("#0d0d16")}, rim);
+  float rim = smoothstep(0.90, 0.98, t);
+  color = mix(color, ${glslColor("#0b1126")}, rim);
   color = dither(color);`,
     }),
   );
@@ -203,7 +230,7 @@ function plaza(part: Part, shape: BowlShape, shared: SharedUniforms): void {
     sceneMaterial({
       shared,
       haze: false,
-      fragment: /* glsl */ `color = ${glslColor("#54434a")} * (0.2 + 0.5 * vWorld.y / 6.4);`,
+      fragment: /* glsl */ `color = ${glslColor("#46547c")} * (0.2 + 0.5 * vWorld.y / 6.4);`,
     }),
   );
   part.addObject(sparks(part, shared, heads));
@@ -244,7 +271,7 @@ void main() {
   float d = length(vQuad);
   float core = (1.0 - smoothstep(0.12, 0.36, d)) * 1.6;
   float halo = pow(max(0.0, 1.0 - d), 2.5) * 0.35;
-  gl_FragColor = vec4(vec3(1.0, 0.84, 0.70) * (core + halo) * vPower, 1.0);
+  gl_FragColor = vec4(vec3(0.86, 0.94, 1.0) * (core + halo) * vPower, 1.0);
   #include <tonemapping_fragment>
   #include <colorspace_fragment>
 }
@@ -260,12 +287,13 @@ void main() {
 
 export type Building = { x: number; z: number; yaw: number; w: number; d: number; h: number };
 
-/** Blocks on a rotated street grid around the plaza. Pure data, deterministic. */
+/** Blocks on a rotated street grid around the plaza and the harbor. Pure data, deterministic. */
 export function layoutCity(shape: BowlShape): Building[] {
   const rnd = random(20270320);
   const out: Building[] = [];
   const clear = shape.parapet.outer + PLAZA_WIDTH + 20;
-  const yaw = 0.42;
+  const quay = getQuay(shape);
+  const yaw = CITY_YAW;
   const [s, c] = [Math.sin(yaw), Math.cos(yaw)];
   const block = 36;
   const street = 12;
@@ -291,6 +319,8 @@ export function layoutCity(shape: BowlShape): Building[] {
             Math.max(Math.abs(z) - shape.halfWidth, 0),
           );
           if (o < clear + lot * 0.7) continue;
+          const sea = quay ? x * quay.dx + z * quay.dz - quay.distance : -Infinity;
+          if (sea > -lot * 0.7 && sea < HARBOR.width + lot * 0.7) continue;
           const tall = r3 > 0.95 ? 20 : 0;
           out.push({
             x,
@@ -307,7 +337,32 @@ export function layoutCity(shape: BowlShape): Building[] {
   return out;
 }
 
+/** Dark water, combed toward the eye by the lights of both banks. */
+const water = (q: Quay) => /* glsl */ `
+  float sea = dot(vWorld.xz, vec2(${q.dx.toFixed(5)}, ${q.dz.toFixed(5)})) - ${q.distance.toFixed(2)};
+  float shore = fwidth(sea);
+  float water = smoothstep(-shore, shore, sea) * (1.0 - smoothstep(-shore, shore, sea - ${HARBOR.width.toFixed(1)}));
+  vec2 ray = normalize(vWorld.xz - uEye.xz);
+  float across = dot(vWorld.xz, vec2(-ray.y, ray.x));
+  float along = dot(vWorld.xz, ray);
+  // Small waves, melted into their average where they are thinner than a pixel.
+  float fine = smoothstep(0.2, 0.7, fwidth(along * 0.5));
+  float wave = mix(noise2(vec2(across * 0.09, along * 0.5)), 0.5, fine);
+  // One narrow column of light under each lamp of the banks.
+  float slot = across / 17.0;
+  float lamp = floor(slot);
+  float aside = (fract(slot) - 0.5 - 0.5 * (hash11(lamp + 200.0) - 0.5)) * 17.0;
+  float column = exp(-pow((aside + (wave - 0.5) * 4.0) / 1.7, 2.0)) * (0.35 + 0.65 * hash11(lamp + 31.0));
+  column *= mix(smoothstep(0.3, 0.7, wave), 0.5, fine);
+  vec3 lampTint = mix(${glslColor("#ffb27a")}, ${glslColor("#cfe6ff")}, step(0.45, hash11(lamp + 7.0)));
+  vec3 deep = ${glslColor("#0c1a3e")} * (0.72 + 0.5 * wave);
+  deep += lampTint * column * (0.55 * exp(-(${HARBOR.width.toFixed(1)} - sea) / 70.0) + 0.34 * exp(-sea / 34.0));
+  color = mix(color, deep, water);
+  // The stone edge of the quay.
+  color += ${glslColor("#8fa3cf")} * 0.35 * (1.0 - smoothstep(0.8, 1.6 + shore, abs(sea + 1.0)));`;
+
 function city(part: Part, shape: BowlShape, shared: SharedUniforms): void {
+  const quay = getQuay(shape);
   const ground = new CircleGeometry(CITY_RADIUS * 2.4, 48);
   ground.rotateX(-Math.PI / 2);
   ground.translate(0, -0.25, 0);
@@ -320,8 +375,8 @@ function city(part: Part, shape: BowlShape, shared: SharedUniforms): void {
       haze: false,
       fragment: /* glsl */ `
   // Streets of the same rotated grid as the buildings, faintly lit.
-  float s = sin(0.42);
-  float c = cos(0.42);
+  float s = sin(${CITY_YAW});
+  float c = cos(${CITY_YAW});
   vec2 g = vec2(vWorld.x * c - vWorld.z * s, vWorld.x * s + vWorld.z * c) / 48.0;
   vec2 d = abs(fract(g) - 0.5);
   float street = smoothstep(0.40, 0.47, max(d.x, d.y));
@@ -331,7 +386,8 @@ function city(part: Part, shape: BowlShape, shared: SharedUniforms): void {
   street = mix(street, lanes, step(ring, 20.0));
   float glow = street * (0.4 + 0.6 * noise2(vWorld.xz * 0.02));
   ${fade}
-  color = ${glslColor("#0a0b14")} + ${glslColor("#6a4a58")} * glow * 0.16;
+  color = ${glslColor("#0a1022")} + ${glslColor("#4a5f94")} * glow * 0.16;
+  ${quay ? water(quay) : ""}
   color = mix(color, ${glslColor(NIGHT)} * 0.55, far);
   color = dither(color);`,
     }),
@@ -385,23 +441,23 @@ void main() {
   bool roofTop = vN.y > 0.5;
   // A grid of small windows on the walls; skylights and terrace lamps on the roofs.
   vec2 wall = abs(vN.x) > 0.5 ? vLocal.zy : vLocal.xy;
-  vec2 grid = roofTop ? vLocal.xz / 3.6 : wall / vec2(2.7, 3.0);
+  vec2 grid = roofTop ? vLocal.xz / 3.6 : wall / vec2(4.6, 3.2);
   vec2 cell = floor(grid);
   vec2 inCell = abs(fract(grid) - 0.5);
   float px = max(fwidth(grid.x), fwidth(grid.y));
   // Soft edges and a modest peak: hard, bright dots would crawl and pulse while the camera turns.
-  float shape = 1.0 - smoothstep(0.24 - px * 0.95, 0.24 + px * 0.95, mix(length(inCell), max(inCell.x, inCell.y), 0.6));
+  float shape = 1.0 - smoothstep(0.24 - px * 0.95, 0.24 + px * 0.95, roofTop ? length(inCell) * 1.5 : max(inCell.x * 0.62, inCell.y * 1.25));
   float r = hash21(cell + id * 7.31 + face.xz * 13.0);
   float busy = hash11(id * 1.7);
-  float chance = roofTop ? 0.12 : 0.17 + 0.32 * busy * busy;
+  float chance = roofTop ? 0.02 : 0.14 + 0.34 * busy * busy;
   float on = step(1.0 - chance, r);
   vec3 tint = mix(vec3(1.0, 0.76, 0.58), vec3(0.72, 0.80, 1.0), step(0.30, hash21(cell.yx + id)));
   float light = on * shape * (0.7 + 1.5 * hash21(cell * 3.1 + id));
   // Windows smaller than a pixel melt into an even glimmer instead of sparkling.
   light = mix(light, chance * 0.3, smoothstep(0.35, 0.9, px));
   ${fade}
-  vec3 color = ${glslColor("#12121c")} * (roofTop ? 0.9 : 0.6);
-  color += ${glslColor("#7a5060")} * 0.05 * exp(-max(vWorld.y, 0.0) * 0.15);
+  vec3 color = ${glslColor("#141c36")} * (roofTop ? 0.9 : 0.6);
+  color += ${glslColor("#4a62a0")} * 0.05 * exp(-max(vWorld.y, 0.0) * 0.15);
   color += tint * light * (roofTop ? 0.8 : 1.0);
   color = mix(color, ${glslColor(NIGHT)} * 0.55, far);
   gl_FragColor = vec4(color, 1.0);
@@ -424,9 +480,9 @@ function sky(part: Part, shared: SharedUniforms): void {
       haze: false,
       fragment: /* glsl */ `
   float h = normalize(vWorld).y;
-  vec3 zenith = ${glslColor("#141a52")};
-  vec3 middle = ${glslColor("#38479c")};
-  vec3 low = ${glslColor("#8f8aa6")};
+  vec3 zenith = ${glslColor("#080e2c")};
+  vec3 middle = ${glslColor("#162a64")};
+  vec3 low = ${glslColor("#3f5d9c")};
   vec3 dusk = mix(low, middle, smoothstep(0.0, 0.30, h));
   dusk = mix(dusk, zenith, smoothstep(0.22, 0.75, h));
   float veil = noise2(vWorld.xz / (abs(vWorld.y) + 300.0) * 5.0);
@@ -441,7 +497,7 @@ function sky(part: Part, shared: SharedUniforms): void {
   mesh.frustumCulled = false;
 }
 
-/** Everything outside the bowl: facade, lit plaza, city and sky. */
+/** Everything outside the bowl: facade, lit plaza, harbor, city and sky. */
 export function createExterior(shape: BowlShape, shared: SharedUniforms): Part {
   const part = new Part();
   sky(part, shared);

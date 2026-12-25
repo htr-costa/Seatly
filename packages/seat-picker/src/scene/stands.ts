@@ -6,16 +6,19 @@ import {
   type Venue,
   type VenueConfig,
 } from "@seatly/venue-core";
-import { AdditiveBlending, Color, Vector4, type BufferGeometry } from "three";
+import { AdditiveBlending, Vector4, type BufferGeometry } from "three";
 import { glslColor, type SharedUniforms } from "./glsl";
 import { sceneMaterial } from "./materials";
 import { Part } from "./part";
 import { FASCIA_HEIGHT, outlineSamples, TREAD_DROP, type BowlShape, type Ring } from "./shape";
 import { ribbonTexture } from "./signs";
+import { TONE, toneUniforms } from "./tone";
 import { MeshBuilder, type ProfilePoint } from "./sweep";
 
-const CONCRETE = "#9a7d70";
-const STAIRS = "#d9bfae";
+const CONCRETE = "#7c8499";
+const STAIRS = "#b9c2d6";
+/** Painted steel, doors and partitions: the navy of the tickets. */
+const NAVY = "#1b2747";
 const RAIL_HEIGHT = 0.95;
 const DOOR = { width: 1.4, height: 2.1 };
 /** Height of the walls around an entrance above the rows beside them. */
@@ -95,7 +98,6 @@ function terraces(
   entrances: Entrance[],
 ): void {
   const samples = outlineSamples(shape.config, 16, 2);
-  const look = shape.config.presentation;
   for (const ring of shape.rings) {
     const { tier } = ring;
     const b = new MeshBuilder();
@@ -115,9 +117,9 @@ function terraces(
       shared,
       uniforms: {
         uRing: { value: new Vector4(ring.front, tier.rowDepth, ring.bottom, tier.rowRise) },
-        uSeat: { value: new Color(look?.seatColors[tier.id] ?? "#1f7f82") },
+        ...toneUniforms(shape, tier.id),
       },
-      header: /* glsl */ `uniform vec4 uRing; uniform vec3 uSeat;`,
+      header: /* glsl */ `uniform vec4 uRing;${TONE}`,
       fragment: /* glsl */ `
   float o = bowlOffset(vWorld.xz) - uRing.x;
   float row = o / uRing.y;
@@ -134,11 +136,11 @@ function terraces(
   vec3 base = ${glslColor(CONCRETE, 0.8)} * (0.9 + 0.2 * noise2(vWorld.xz * 1.7));
   // From far above, gaps between chairs read as part of the seating color.
   float seating = mix(0.85, 0.25, uInside) * step(uRing.z - 0.05, vWorld.y) * (1.0 - pit);
-  base = mix(base, uSeat * 1.5, seating);
+  base = mix(base, seatTone(vWorld) * 1.5, seating);
   ao = mix(ao, 0.3, pit);
   color = base * stadiumLight(vWorld, vNormal, ao) * mix(0.5, 1.0, ao);
   color = fromAbove(color, vWorld, normalize(vec3(vNormal.x, 1.5, vNormal.z)));
-  color += ${glslColor("#ffcf9f")} * pit * 0.10 * uInside;`,
+  color += ${glslColor("#ffd9b0")} * pit * 0.10 * uInside;`,
     });
     part.add(b.build(), material);
   }
@@ -196,7 +198,7 @@ function stairs(part: Part, venue: Venue, shape: BowlShape, shared: SharedUnifor
   float edge = smoothstep(0.42, 0.5, abs(vUv.x - 0.5));
   vec3 base = ${glslColor(STAIRS)} * (0.86 + 0.14 * noise2(vWorld.xz * 6.0)) * (1.0 - 0.45 * edge);
   float ao = vNormal.y > 0.5 ? 1.0 : 0.7;
-  color = base * stadiumLight(vWorld, vNormal, ao) * mix(1.0, 0.72, uInside) * mix(0.62, 1.0, ao);`,
+  color = base * stadiumLight(vWorld, vNormal, ao) * mix(0.52, 0.72, uInside) * mix(0.62, 1.0, ao);`,
   });
   part.add(b.build(), material);
 }
@@ -265,10 +267,10 @@ function entranceWalls(part: Part, shape: BowlShape, shared: SharedUniforms, all
     sceneMaterial({
       shared,
       fragment: /* glsl */ `
-  vec3 base = ${glslColor("#6a4b41")} * (vNormal.y > 0.5 ? 1.5 : 1.0);
+  vec3 base = ${glslColor(NAVY)} * (vNormal.y > 0.5 ? 2.2 : 1.4);
   // Light from the doorway washes the inner faces.
   float wash = exp(-max(vUv.x, 0.0) * 0.8) * exp(-max(vUv.y - 1.6, 0.0) * 1.4);
-  color = base * (stadiumLight(vWorld, vNormal, 0.7) * 0.7 + vec3(1.0, 0.72, 0.5) * wash * 0.5 * uInside);`,
+  color = base * (stadiumLight(vWorld, vNormal, 0.7) * 0.7 + vec3(1.0, 0.72, 0.5) * wash * 0.32 * uInside);`,
     }),
   );
   part.add(
@@ -277,7 +279,7 @@ function entranceWalls(part: Part, shape: BowlShape, shared: SharedUniforms, all
       shared,
       fragment: /* glsl */ `
   float up = clamp(vUv.y / 2.0, 0.0, 1.0);
-  color = mix(${glslColor("#d99b6c")}, ${glslColor("#fff0dc")}, up) * mix(0.5, 1.15, uInside);`,
+  color = mix(${glslColor("#ff9a6a")}, ${glslColor("#ffe6c8")}, up) * mix(0.45, 1.0, uInside);`,
     }),
   );
 }
@@ -296,7 +298,7 @@ function gaps(part: Part, shape: BowlShape, shared: SharedUniforms): void {
     if (!gap) {
       const g = new MeshBuilder().sweep(shape.outline, samples, walkway);
       if (g.triangleCount === 0) return;
-      const fragment = `color = ${glslColor("#3c322f")} * stadiumLight(vWorld, vNormal, 0.6);`;
+      const fragment = `color = ${glslColor("#2a3350")} * stadiumLight(vWorld, vNormal, 0.6);`;
       part.add(g.build(), sceneMaterial({ shared, fragment }));
       return;
     }
@@ -332,13 +334,24 @@ function gaps(part: Part, shape: BowlShape, shared: SharedUniforms): void {
   ${cell}
   float depth = clamp((bowlOffset(vWorld.xz) - ${gap.front.toFixed(3)}) / ${(gap.back - gap.front).toFixed(3)}, 0.0, 1.0);
   float up = clamp((vWorld.y - ${gap.floor.toFixed(3)}) / ${(gap.ceiling - gap.floor).toFixed(3)}, 0.0, 1.0);
-  vec3 wood = ${glslColor("#c4844f")} * (0.85 + 0.25 * noise2(vec2(vUv.x * 0.4, vUv.y * 9.0)));
-  float glow = vNormal.y < -0.5 ? 1.25 : mix(0.35, 1.1, up * up) * mix(0.45, 1.0, depth);
-  color = wood * lit * glow * mix(0.55, 1.35, uInside);
-  if (vWorld.y < ${(gap.floor - 0.02).toFixed(3)}) color = ${glslColor("#3c322f")} * stadiumLight(vWorld, vNormal, 0.6);`
+  // Lounges behind glass: each one keeps its own lamps, from amber to cool white.
+  float mood = hash11(cellId + 47.0);
+  vec3 lampColor = mix(${glslColor("#ff9a5c")}, ${glslColor("#ffe2c0")}, smoothstep(0.1, 0.7, mood));
+  lampColor = mix(lampColor, ${glslColor("#a9d8ee")}, step(0.86, mood));
+  // Guests along the glass, the bar behind them, a line of lamps at the ceiling.
+  float guest = hash11(floor(vUv.x / 0.8) + 5.0);
+  float body = abs(fract(vUv.x / 0.8) - 0.5) * 0.8;
+  float people = step(0.45, guest) * step(body, 0.22) * step(up, 0.50 + 0.10 * guest);
+  people *= 1.0 - smoothstep(0.3, 0.8, fwidth(vUv.x / 0.8));
+  float counter = 1.0 - smoothstep(0.30, 0.34, up);
+  float glow = vNormal.y < -0.5 ? 0.8 : mix(0.8, 0.34, counter) + 0.9 * smoothstep(0.86, 0.92, up);
+  glow *= 1.0 - 0.78 * people * step(abs(vNormal.y), 0.5);
+  glow *= vNormal.y > 0.5 ? 0.35 : 1.0;
+  color = lampColor * lit * glow * mix(0.6, 1.45, uInside) * mix(0.55, 1.0, depth);
+  if (vWorld.y < ${(gap.floor - 0.02).toFixed(3)}) color = ${glslColor("#2a3350")} * stadiumLight(vWorld, vNormal, 0.6);`
           : /* glsl */ `
   float dots = smoothstep(0.42, 0.5, abs(fract(vUv.x / 6.0) - 0.5));
-  color = ${glslColor("#4a3b36")} * stadiumLight(vWorld, vNormal, 0.35) * 0.7;
+  color = ${glslColor("#2f3a5c")} * stadiumLight(vWorld, vNormal, 0.35) * 0.7;
   if (vNormal.y < -0.5) color += vec3(1.0, 0.72, 0.48) * dots * 0.5;`,
       }),
     );
@@ -347,8 +360,9 @@ function gaps(part: Part, shape: BowlShape, shared: SharedUniforms): void {
     for (let c = 0; c < cells; c++) {
       const u = shape.outline.paramAtArc((c / cells) * perimeter, gap.front);
       const n = shape.outline.normal(u);
-      const depth = gap.back - gap.front - 0.5;
-      const p = shape.outline.point(u, gap.front + 0.4 + depth / 2);
+      // Only the back is divided: the front is one long lounge along the glass.
+      const depth = (gap.back - gap.front) * 0.45;
+      const p = shape.outline.point(u, gap.back - depth / 2);
       walls.box(
         [p.x, gap.floor, p.z],
         [0.14, gap.ceiling - gap.floor, depth],
@@ -361,7 +375,7 @@ function gaps(part: Part, shape: BowlShape, shared: SharedUniforms): void {
         shared,
         fragment: /* glsl */ `
   float up = clamp((vWorld.y - ${gap.floor.toFixed(3)}) / ${(gap.ceiling - gap.floor).toFixed(3)}, 0.0, 1.0);
-  color = ${glslColor("#dba070")} * mix(0.28, 1.0, up) * mix(0.5, 1.25, uInside);`,
+  color = ${glslColor(NAVY)} * mix(0.6, 1.6, up) + ${glslColor("#ff9a5c")} * 0.05 * up;`,
       }),
     );
   });
@@ -397,19 +411,17 @@ function ribbons(part: Part, shape: BowlShape, shared: SharedUniforms): void {
           ? /* glsl */ `
   float x = vUv.x / ${perimeter.toFixed(3)} * ${loops.toFixed(1)};
   float y = vUv.y / ${height.toFixed(3)};
-  float ink = texture2D(uText, vec2(x + uTicker / ${meters.toFixed(3)}, y)).r;
   // Pixel grid of the panel, only where it is wider than the screen's own pixels.
   vec2 led = vUv / 0.05;
   vec2 dots = 1.0 - smoothstep(0.25, 0.5, abs(fract(led) - 0.5));
   float grid = mix(dots.x * dots.y * 1.5, 1.0, smoothstep(0.25, 0.7, fwidth(led.x)));
-  color = vec3(0.006, 0.006, 0.009) + ${glslColor("#ffb347")} * ink * grid * mix(0.9, 1.75, uInside);
-  float frame = smoothstep(0.46, 0.5, abs(y - 0.5));
-  color += ${glslColor("#ffcf94")} * frame * mix(0.35, 0.12, uInside);`
+  vec3 panel = texture2D(uText, vec2(x + uTicker / ${meters.toFixed(3)}, y)).rgb;
+  color = panel * grid * mix(0.75, 1.25, uInside);`
           : /* glsl */ `
   float y = vUv.y / ${height.toFixed(3)};
   float dash = step(0.3, fract(vUv.x / 2.4)) * (1.0 - smoothstep(0.06, 0.1, abs(y - 0.62)));
-  color = ${glslColor("#1a1416")} * stadiumLight(vWorld, vNormal, 0.7)
-    + ${glslColor("#ffe2c4")} * dash * mix(1.0, 1.5, uInside);`,
+  color = ${glslColor(NAVY)} * stadiumLight(vWorld, vNormal, 0.7)
+    + ${glslColor("#cfeaf5")} * dash * mix(0.7, 0.9, uInside);`,
       }),
     );
   });
@@ -447,7 +459,7 @@ function rails(part: Part, shape: BowlShape, shared: SharedUniforms): void {
     metal.build(),
     sceneMaterial({
       shared,
-      fragment: /* glsl */ `color = ${glslColor("#b9b2ae")} * stadiumLight(vWorld, vNormal, 0.9) * 0.6;`,
+      fragment: /* glsl */ `color = ${glslColor("#b4bdd0")} * stadiumLight(vWorld, vNormal, 0.9) * 0.6;`,
     }),
   );
   part.add(
@@ -464,7 +476,6 @@ function rails(part: Part, shape: BowlShape, shared: SharedUniforms): void {
 
 /** Fabric over the rows a section does not use, as clubs do behind their accessible areas. */
 function covers(part: Part, venue: Venue, shape: BowlShape, shared: SharedUniforms): void {
-  const look = shape.config.presentation;
   const margin = venue.config.sectionGap / 2 + 0.045;
   for (const { tier } of shape.rings) {
     const b = new MeshBuilder();
@@ -495,14 +506,14 @@ function covers(part: Part, venue: Venue, shape: BowlShape, shared: SharedUnifor
       b.build(),
       sceneMaterial({
         shared,
-        uniforms: { uCloth: { value: new Color(look?.seatColors[tier.id] ?? "#1f7f82") } },
-        header: /* glsl */ `uniform vec3 uCloth;`,
+        uniforms: toneUniforms(shape, tier.id),
+        header: TONE,
         fragment: /* glsl */ `
   // Panels sewn along the slope; the cloth sags a little between the ropes.
   float seam = abs(fract(vUv.x / 1.6) - 0.5);
   float rope = abs(fract(vUv.y / 2.2) - 0.5);
   float stitched = smoothstep(0.47, 0.5, seam) + smoothstep(0.47, 0.5, rope);
-  vec3 cloth = uCloth * (0.70 + 0.16 * cos(rope * 6.2832) + 0.06 * noise2(vUv * 1.3));
+  vec3 cloth = seatTone(vWorld) * (0.70 + 0.16 * cos(rope * 6.2832) + 0.06 * noise2(vUv * 1.3));
   color = cloth * (1.0 - 0.35 * min(stitched, 1.0)) * stadiumLight(vWorld, vNormal, 0.85);
   color = fromAbove(color, vWorld, vNormal);`,
       }),

@@ -1,6 +1,7 @@
 import { describe, expect, it } from "vitest";
 import { generateVenue } from "./generate";
 import { buildMosaicMask, isInGlyph, isMosaicText } from "./mosaic";
+import type { MosaicConfig } from "./types";
 import { auroraPark } from "./venues/aurora-park";
 
 /** Renders a glyph as text: `cols` x `rows` samples, first line at the top. */
@@ -51,8 +52,17 @@ describe("mosaic glyphs", () => {
 });
 
 describe("buildMosaicMask", () => {
-  const venue = generateVenue(auroraPark);
-  const mosaic = auroraPark.presentation!.mosaic!;
+  const look = auroraPark.presentation!;
+  const mosaic: MosaicConfig = {
+    text: "AURORA",
+    tierId: "upper",
+    centerU: look.sunrise!.centerU,
+    rows: { from: 5, to: 22 },
+    letterWidth: 12.4,
+    letterGap: 2.6,
+    strokeWidth: 3.5,
+  };
+  const venue = generateVenue({ ...auroraPark, presentation: { ...look, mosaic } });
   const mask = buildMosaicMask(venue);
 
   it("marks seats only in the configured tier and rows", () => {

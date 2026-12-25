@@ -40,7 +40,7 @@ export function groupSections(venue: Venue, availability: Uint8Array): SectionGr
     for (const item of list) {
       const s = getSectionSummary(venue, availability, item.index);
       if (s.tierId !== tier.id) continue;
-      const title = [s.tierName, s.stand].filter(Boolean).join(" · ");
+      const title = [s.stand, s.tierName].filter(Boolean).join(", ");
       const group = groups.get(title) ?? { title, sections: [] };
       group.sections.push(item);
       groups.set(title, group);

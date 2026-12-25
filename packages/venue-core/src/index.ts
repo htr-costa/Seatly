@@ -6,13 +6,14 @@ export type {
   SectionConfig,
   SectionKind,
   SectionOpening,
+  SunriseConfig,
   TeamInfo,
   TierConfig,
   Vec2,
   VenueConfig,
   VenuePresentation,
 } from "./types";
-export { parseVenueConfig, VenueConfigError } from "./config";
+export { MAX_GLOW, parseVenueConfig, VenueConfigError } from "./config";
 export type { Outline } from "./outline";
 export { createOutline } from "./outline";
 export type { GeneratedRow, GeneratedSection, SeatBuffers, Venue } from "./generated-types";
@@ -29,6 +30,7 @@ export {
 } from "./queries";
 export type { TierSummary } from "./queries";
 export { buildMosaicMask } from "./mosaic";
+export { buildSeatColors, getSunCenter } from "./seat-colors";
 export { rowHeight, rowOffset } from "./rows";
 export type { Vec3 } from "./section-geometry";
 export { getSectionFocus } from "./section-geometry";

@@ -1,7 +1,7 @@
 "use client";
 
 import { useEffect } from "react";
-import { buttonBase, glass } from "./styles";
+import { buttonBase, INK, PAPER } from "./styles";
 
 export const NOTICE_MS = 4000;
 
@@ -18,8 +18,10 @@ export function Notice({ text, onDismiss }: { text: string | null; onDismiss: ()
       {text !== null && (
         <div
           style={{
-            ...glass,
-            borderRadius: 12,
+            background: PAPER,
+            color: INK,
+            fontWeight: 600,
+            borderRadius: 4,
             padding: "4px 4px 4px 16px",
             display: "flex",
             alignItems: "center",
@@ -38,7 +40,7 @@ export function Notice({ text, onDismiss }: { text: string | null; onDismiss: ()
               padding: 0,
               background: "transparent",
               border: "none",
-              color: "#A9B1C3",
+              color: INK,
             }}
           >
             ×

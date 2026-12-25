@@ -14,7 +14,7 @@ export type TagProps = {
   tagRef: RefObject<HTMLDivElement | null>;
 };
 
-/** Floating label over the section or seat in focus. */
+/** A small ticket pinned to the section or seat in focus. */
 export function Tag({
   venue,
   availability,
@@ -32,12 +32,12 @@ export function Tag({
     return (
       <div className="seatly-tag" role="tooltip" data-kind="seat" ref={tagRef}>
         <strong>{formatPrice(s.priceCents)}</strong>
-        <b>
-          Row {s.row} · Seat {s.number}
-        </b>
-        {(s.accessible || state) && (
-          <span>{[s.accessible ? "Accessible" : null, state].filter(Boolean).join(" · ")}</span>
-        )}
+        <span>
+          Row {s.row}, seat {s.number}
+          {(s.accessible || state) && (
+            <b>{[s.accessible ? "Accessible" : null, state].filter(Boolean).join(", ")}</b>
+          )}
+        </span>
       </div>
     );
   }
@@ -46,9 +46,9 @@ export function Tag({
   return (
     <div className="seatly-tag" role="tooltip" data-kind="section" ref={tagRef}>
       <strong>{s.label}</strong>
-      <b>{[s.stand, s.tierName].filter(Boolean).join(" · ")}</b>
       <span>
         {s.freeCount === 0 ? "Sold out" : `${s.freeCount} free from ${formatPrice(s.priceCents)}`}
+        <b>{[s.stand, s.tierName].filter(Boolean).join(", ")}</b>
       </span>
     </div>
   );

@@ -6,16 +6,15 @@ import { useCallback, useEffect, useMemo, useRef, useState } from "react";
 import { ErrorBoundary } from "./fallback/ErrorBoundary";
 import { SeatListFallback } from "./fallback/SeatListFallback";
 import { isWebGLAvailable } from "./fallback/webgl";
-import { Footer } from "./hud/Footer";
-import { Header } from "./hud/Header";
-import { Hint } from "./hud/Hint";
+import { Controls } from "./hud/Controls";
 import { Notice } from "./hud/Notice";
-import { describeAction, describePlace } from "./hud/place";
+import { describeAction, describeNextStep, describePlace, namedSection } from "./hud/place";
 import { SectionList } from "./hud/SectionList";
 import { HUD_CSS } from "./hud/styles";
 import { SummaryBar } from "./hud/SummaryBar";
 import { summarizeSelection } from "./hud/summary";
 import { Tag } from "./hud/Tag";
+import { Ticket } from "./hud/Ticket";
 import {
   selectionFromIds,
   toPickedSeat,
@@ -302,7 +301,7 @@ function Picker3D(props: InnerProps & { quality: QualityOption; onFailed: () => 
     latest.current.onReady?.(handle);
   }, [handle]);
 
-  /** Runs a footer action; its button may vanish, so the focus returns to the picker. */
+  /** Runs an action of the ticket; its button may vanish, so the focus returns to the picker. */
   const act = (action: () => void) => () => {
     action();
     rootRef.current?.focus({ preventScroll: true });
@@ -319,6 +318,7 @@ function Picker3D(props: InnerProps & { quality: QualityOption; onFailed: () => 
     selected,
   };
   const action = describeAction(placeInput);
+  const place = describePlace(placeInput);
   const canSeeView = detailSeat !== null && availability[detailSeat] !== 0;
 
   return (
@@ -379,7 +379,6 @@ function Picker3D(props: InnerProps & { quality: QualityOption; onFailed: () => 
         <div className="seatly-cut" key={JSON.stringify(view)} aria-hidden="true" />
       )}
       <div className="seatly-shade" aria-hidden="true" />
-      <Header venueName={venue.config.name} event={event} />
       {input !== "touch" && (
         <Tag
           venue={venue}
@@ -391,19 +390,26 @@ function Picker3D(props: InnerProps & { quality: QualityOption; onFailed: () => 
           tagRef={tagRef}
         />
       )}
-      <Footer
-        venue={venue}
-        place={describePlace(placeInput)}
-        seatDetails={detailSeat !== null}
-        action={action}
-        selected={selected}
-        hint={<Hint venue={venue} view={view} empty={selected.length === 0} />}
-        onSeeView={canSeeView ? act(() => dive(detailSeat)) : null}
+      <Controls
+        back={place.back}
         onBack={act(() => store.back())}
-        onRemove={(i) => act(() => store.toggleSeat(i))()}
         onOpenList={view.kind === "seat" ? null : () => setListOpen(true)}
         listOpen={listOpen}
         listButtonRef={listButtonRef}
+      />
+      <Ticket
+        venue={venue}
+        event={event}
+        place={place}
+        section={view.kind === "overview" ? namedSection(placeInput) : view.sectionIndex}
+        seat={view.kind === "seat" ? view.seatIndex : detailSeat}
+        seatDetails={detailSeat !== null}
+        action={action}
+        nextStep={describeNextStep(placeInput)}
+        selected={selected}
+        hint={view.kind === "seat" ? "Drag to look around" : null}
+        onSeeView={canSeeView ? act(() => dive(detailSeat)) : null}
+        onRemove={(i) => act(() => store.toggleSeat(i))()}
         onAction={() => {
           // Buying keeps the focus on its button, where a dialog of the shop returns it.
           if (action?.kind === "buy") props.onContinue?.(toPickedSeats(venue, selected));

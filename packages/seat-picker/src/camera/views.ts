@@ -12,7 +12,7 @@ export const SECTION_FOV = 40;
 export const SEAT_FOV = 60;
 
 const OVERVIEW_ELEVATION = 47 * DEG;
-/** The long side with the name faces the upper right of a wide screen, as in the reference. */
+/** The long side with the sun faces the upper right of a wide screen. */
 const OVERVIEW_AZIMUTH_WIDE = 38 * DEG;
 /** On a tall screen the pitch points up the screen, which fills it best. */
 const OVERVIEW_AZIMUTH_TALL = 66 * DEG;
@@ -61,9 +61,11 @@ export function overviewPose(shape: BowlShape, aspect: number, orbit: OverviewOr
   const right: Vec3 = [-Math.cos(yaw), 0, Math.sin(yaw)];
   const up: Vec3 = [right[1] * f[2] - right[2] * f[1], right[2] * f[0] - right[0] * f[2], 0];
   const upZ = right[0] * f[1] - right[1] * f[0];
-  const target: Vec3 = [0, shape.parapet.y * 0.32, 0];
+  // Aim in front of the building, so it stands above the ticket at the bottom of the screen.
+  const near = lerp(0.31, 0.42, tall) * shape.halfLength;
+  const target: Vec3 = [-Math.sin(yaw) * near, shape.parapet.y * 0.32, -Math.cos(yaw) * near];
   const tan = Math.tan((OVERVIEW_FOV * DEG) / 2);
-  // Room for the header and footer texts on wide screens; phones need the width.
+  // Room for the ticket on wide screens; phones need the width.
   const fitX = tan * aspect * 0.95;
   const fitY = tan * lerp(0.84, 0.8, tall);
   let distance = 0;
@@ -119,7 +121,7 @@ export function sectionFrame(venue: Venue, sectionIndex: number) {
 }
 
 /**
- * In front of a section, almost level with it, far enough back to read its neighbors: the name
+ * In front of a section, almost level with it, far enough back to read its neighbors: the sun
  * across the stand, the boxes below and the roof above. Low rings are seen from higher up,
  * because their rows are flatter.
  */

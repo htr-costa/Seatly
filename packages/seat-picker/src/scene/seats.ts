@@ -1,8 +1,7 @@
-import { buildMosaicMask, type Venue } from "@seatly/venue-core";
+import { buildSeatColors, type Venue } from "@seatly/venue-core";
 import {
   BackSide,
   BufferGeometry,
-  Color,
   DoubleSide,
   DynamicDrawUsage,
   Group,
@@ -20,11 +19,10 @@ import { COMMON_VERTEX } from "./materials";
 import { buildSeatGeometry, type SeatDetail } from "./seat-geometry";
 
 /** DESIGN.md tokens. */
-const FREE = "#34d399";
-const ACCESSIBLE = "#9d6bff";
-const SELECTED = "#3b82f6";
-const OUTLINE = "#e6f0ff";
-const DEFAULT_SEAT = "#1f7f82";
+const FREE = "#7fe3f5";
+const ACCESSIBLE = "#a78bff";
+const SELECTED = "#ff4f38";
+const OUTLINE = "#ffffff";
 
 /** Values of the fourth state byte; 0 is a plain seat. */
 const CHOSEN = 128;
@@ -33,18 +31,16 @@ const HIDDEN = 255;
 /** Seconds for a highlight to appear or fade. */
 const FADE = 0.22;
 
-/** Per-seat state bytes: free, accessible, part of the mosaic, and chosen or hidden. */
+/** Per-seat state bytes: free, accessible, unused (attributes align to four), chosen or hidden. */
 export function buildSeatStates(
   venue: Venue,
   availability: Uint8Array,
   selected: readonly number[],
-  mosaic: Uint8Array,
 ): Uint8Array {
   const out = new Uint8Array(venue.seatCount * 4);
   for (let i = 0; i < venue.seatCount; i++) {
     out[4 * i] = availability[i] === 0 ? 0 : 255;
     out[4 * i + 1] = venue.seats.accessible[i] === 0 ? 0 : 255;
-    out[4 * i + 2] = mosaic[i] === 0 ? 0 : 255;
   }
   for (const i of selected) if (availability[i] !== 0) out[4 * i + 3] = CHOSEN;
   return out;
@@ -76,7 +72,7 @@ attribute vec4 aSeat;
 attribute vec4 aState;
 
 /**
- * From above, rows close up into bands of color, so the name reads as letters and not as stripes.
+ * From above, rows close up into bands of color, so the sun reads as a disc and not as stripes.
  * A chosen chair stands out by its size too.
  */
 vec3 swell(vec3 v, float chosen) {
@@ -95,20 +91,17 @@ vec3 turn(vec3 v) {
 function seatMaterial(
   shared: SharedUniforms,
   own: Record<string, { value: unknown }>,
-  color: Color,
-  mosaic: Color,
 ): ShaderMaterial {
   return new ShaderMaterial({
     side: DoubleSide,
-    uniforms: { ...shared, ...own, uSeatColor: { value: color }, uMosaicColor: { value: mosaic } },
+    uniforms: { ...shared, ...own },
     vertexShader: /* glsl */ `
 ${COMMON_VERTEX}
 ${PLACE}
 attribute float aSection;
+attribute vec4 aColor;
 uniform vec2 uHover[2];
 uniform vec2 uFocus[2];
-uniform vec3 uSeatColor;
-uniform vec3 uMosaicColor;
 varying vec3 vColor;
 
 float amountOf(vec2 slots[2]) {
@@ -135,7 +128,7 @@ void main() {
   if (dot(n, uEye - world) < 0.0) n = -n;
 
   float seed = hash21(aSeat.xz);
-  vec3 base = mix(uSeatColor, uMosaicColor, aState.z) * (0.88 + 0.24 * seed);
+  vec3 base = pow(aColor.rgb, vec3(2.2)) * (0.9 + 0.2 * seed);
   float ao = smoothstep(0.12, 0.72, position.y);
   vec3 color = base * stadiumLight(world, n, mix(0.45, 1.0, ao)) * mix(0.62, 1.0, ao);
 
@@ -147,9 +140,12 @@ void main() {
   color *= mix(0.3, 1.0, smoothstep(0.28, 0.42, position.y));
 
   float form = 0.52 + 0.30 * ao + 0.22 * max(n.y, 0.0) + 0.10 * (seed - 0.5);
-  vec3 isFreeColor = mix(${glslColor(FREE)}, ${glslColor(ACCESSIBLE, 1.15)}, aState.y) * form * 1.5;
+  vec3 isFreeColor = mix(${glslColor(FREE)}, ${glslColor(ACCESSIBLE, 1.15)}, aState.y) * form * 1.4;
   float show = max(focus, hover);
-  vec3 state = mix(color * mix(0.42, 0.8, hover * (1.0 - focus)), isFreeColor, isFree);
+  // Taken chairs lose most of their color, so the chosen one is the only warm thing around.
+  vec3 dusk = dot(color, vec3(0.3, 0.5, 0.2)) * vec3(0.62, 0.72, 1.15);
+  vec3 taken = mix(dusk * 0.34, color * 0.8, hover * (1.0 - focus));
+  vec3 state = mix(taken, isFreeColor, isFree);
   color = mix(color, state, show);
   color = mix(color, ${glslColor(SELECTED)} * form * 1.4, chosen);
 
@@ -204,7 +200,6 @@ class Highlight {
 
 type Chunk = {
   mesh: Mesh;
-  tierId: string;
   center: Vector3;
   radius: number;
   far: InstancedBufferGeometry;
@@ -229,7 +224,7 @@ export class SeatField {
   private readonly hover = new Highlight();
   private readonly focus = new Highlight();
   private readonly instances: Float32Array;
-  private readonly mosaic: Uint8Array;
+  private readonly colors: Uint8Array;
   private states: Uint8Array;
   private readonly stateAttributes: InstancedBufferAttribute[] = [];
   private availability: Uint8Array;
@@ -239,7 +234,7 @@ export class SeatField {
   private viewer: number | null = null;
   private detail: SeatDetailSettings = { midDistance: 80, nearCount: 240 };
   private readonly outline: Mesh;
-  private readonly materials = new Map<string, ShaderMaterial>();
+  private readonly material: ShaderMaterial;
   private readonly shapes: Record<SeatDetail, BufferGeometry>;
   private readonly owned: Array<{ dispose(): void }> = [];
 
@@ -249,8 +244,12 @@ export class SeatField {
     availability: Uint8Array,
   ) {
     this.availability = availability;
-    this.mosaic = buildMosaicMask(venue);
-    this.states = buildSeatStates(venue, availability, [], this.mosaic);
+    this.states = buildSeatStates(venue, availability, []);
+    const rgb = buildSeatColors(venue);
+    this.colors = new Uint8Array(venue.seatCount * 4);
+    for (let i = 0; i < venue.seatCount; i++) {
+      this.colors.set(rgb.subarray(3 * i, 3 * i + 3), 4 * i);
+    }
     this.shapes = {
       far: buildSeatGeometry("far"),
       mid: buildSeatGeometry("mid"),
@@ -265,20 +264,15 @@ export class SeatField {
     }
 
     const highlights = { uHover: { value: this.hover.slots }, uFocus: { value: this.focus.slots } };
-    const look = venue.config.presentation;
-    const mosaicColor = new Color(look?.mosaicColor ?? "#ffffff");
-    for (const tier of venue.config.tiers) {
-      const color = new Color(look?.seatColors[tier.id] ?? DEFAULT_SEAT);
-      const material = seatMaterial(shared, highlights, color, mosaicColor);
-      this.materials.set(tier.id, material);
-      this.owned.push(material);
-    }
+    this.material = seatMaterial(shared, highlights);
+    this.owned.push(this.material);
 
     venue.sections.forEach((s, index) => {
       const range = [4 * s.seatStart, 4 * (s.seatStart + s.seatCount)] as const;
       const seats = new InstancedBufferAttribute(this.instances.subarray(...range), 4);
       const state = new InstancedBufferAttribute(this.states.slice(...range), 4, true);
       state.setUsage(DynamicDrawUsage);
+      const color = new InstancedBufferAttribute(this.colors.subarray(...range), 4, true);
       this.stateAttributes.push(state);
       const owner = new InstancedBufferAttribute(new Float32Array([index]), 1, false, s.seatCount);
       const center = new Vector3();
@@ -302,6 +296,7 @@ export class SeatField {
         const g = instanced(shape, s.seatCount);
         g.setAttribute("aSeat", seats);
         g.setAttribute("aState", state);
+        g.setAttribute("aColor", color);
         g.setAttribute("aSection", owner);
         g.boundingSphere = new Sphere(center, radius + 1);
         this.owned.push(g);
@@ -309,10 +304,10 @@ export class SeatField {
       };
       const far = make(this.shapes.far);
       const mid = make(this.shapes.mid);
-      const mesh = new Mesh(far, this.materials.get(s.tierId)!);
+      const mesh = new Mesh(far, this.material);
       mesh.matrixAutoUpdate = false;
       this.group.add(mesh);
-      this.chunks.push({ mesh, tierId: s.tierId, center, radius, far, mid });
+      this.chunks.push({ mesh, center, radius, far, mid });
     });
     this.outline = this.buildOutline(shared);
   }
@@ -372,7 +367,7 @@ export class SeatField {
   }
 
   private refreshStates(): void {
-    this.states = buildSeatStates(this.venue, this.availability, this.selected, this.mosaic);
+    this.states = buildSeatStates(this.venue, this.availability, this.selected);
     const near = this.near?.geometry.getAttribute("aState") as InstancedBufferAttribute | undefined;
     this.nearSeats.forEach((i, n) => {
       if (near) near.array.set(this.states.subarray(4 * i, 4 * i + 4), 4 * n);
@@ -397,21 +392,22 @@ export class SeatField {
       this.near.geometry.dispose();
       this.near = null;
     }
-    const first = this.nearSeats[0];
-    if (first === undefined) return;
     const count = this.nearSeats.length;
+    if (count === 0) return;
     const g = instanced(this.shapes.near, count);
     const seats = new Float32Array(4 * count);
+    const colors = new Uint8Array(4 * count);
     const owners = new Float32Array(count);
     this.nearSeats.forEach((i, n) => {
       seats.set(this.instances.subarray(4 * i, 4 * i + 4), 4 * n);
+      colors.set(this.colors.subarray(4 * i, 4 * i + 4), 4 * n);
       owners[n] = this.venue.seats.sectionIndex[i]!;
     });
     g.setAttribute("aSeat", new InstancedBufferAttribute(seats, 4));
     g.setAttribute("aState", new InstancedBufferAttribute(new Uint8Array(4 * count), 4, true));
+    g.setAttribute("aColor", new InstancedBufferAttribute(colors, 4, true));
     g.setAttribute("aSection", new InstancedBufferAttribute(owners, 1));
-    const tierId = this.venue.sections[this.venue.seats.sectionIndex[first]!]!.tierId;
-    this.near = new Mesh(g, this.materials.get(tierId)!);
+    this.near = new Mesh(g, this.material);
     this.near.frustumCulled = false;
     this.near.matrixAutoUpdate = false;
     this.group.add(this.near);
@@ -435,7 +431,7 @@ void main() {
   // The chosen chair itself, grown about its middle: the shell shows on the sides, above and below.
   vec3 center = vec3(0.0, 0.69, -0.05);
   // A centimeter or two up close, and never less than a line on the screen.
-  float width = max(0.03, distance(uEye, aSeat.xyz) * 0.0014);
+  float width = max(0.035, distance(uEye, aSeat.xyz) * 0.0022);
   vec3 local = center + (swell(position, 1.0) - center) * (1.0 + width / 0.27);
   vec3 world = turn(local) + aSeat.xyz;
   gl_Position = projectionMatrix * viewMatrix * vec4(world, 1.0);

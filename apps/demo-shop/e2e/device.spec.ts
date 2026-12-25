@@ -103,7 +103,7 @@ test.describe("without WebGL", () => {
     await expect(page.locator("canvas")).toHaveCount(0);
     const sections = page.locator("[data-fallback='list'] li button");
     expect(await sections.count()).toBeGreaterThan(5);
-    await expect(sections.first()).toContainText(/\$\d+ · (\d+ free|sold out)/);
+    await expect(sections.first()).toContainText(/\$\d+, (\d+ free|sold out)/);
 
     await sections.first().click();
     await expect(page.locator("[data-view='section']")).toBeVisible();
@@ -111,7 +111,7 @@ test.describe("without WebGL", () => {
     await seats.nth(0).click();
     await expect(seats.nth(0)).toHaveAttribute("aria-pressed", "true");
     await expect(count(page)).toHaveText("1");
-    await expect(page.getByText(/^1 seat · \$\d+$/)).toBeVisible();
+    await expect(page.getByText(/^1 seat, \$\d+$/)).toBeVisible();
 
     for (let i = 1; i < 9; i++) await seats.nth(i).click();
     await expect(count(page)).toHaveText("8");
@@ -146,7 +146,7 @@ test("a WebGL context that is lost for good falls back to the list with the sele
   });
   await expect(page.locator("[data-fallback='list']")).toBeVisible({ timeout: 15_000 });
   await expect(count(page)).toHaveText("1");
-  await expect(page.getByText(/^1 seat · \$60$/)).toBeVisible();
+  await expect(page.getByText(/^1 seat, \$60$/)).toBeVisible();
 });
 
 test("a WebGL context that comes back draws the scene again without any input", async ({
@@ -189,7 +189,8 @@ test.describe("phone", () => {
     await page.touchscreen.tap(at.x + 2, at.y + 2);
     await expect(count(page)).toHaveText("1");
     const details = page.getByRole("group", { name: /Seat details/ });
-    await expect(details).toContainText(/Row \d+ · Seat \d+/);
+    const [, row, number] = /R(\d+)-S(\d+)/.exec(seat!)!;
+    await expect(details.getByRole("definition")).toHaveText(["311", row!, number!]);
     await expect(details).toContainText("Selected");
 
     // A tap that misses the seats must not close the section.

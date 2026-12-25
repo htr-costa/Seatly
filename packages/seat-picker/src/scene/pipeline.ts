@@ -22,7 +22,7 @@ import type { QualitySettings } from "../quality";
 const BLOOM_THRESHOLD = 1.05;
 const BLOOM_SMOOTHING = 0.35;
 
-/** Seconds of motion each frame of a flight smears: a wide shutter, as in the reference. */
+/** Seconds of motion each frame of a flight smears: a wide shutter. */
 const SHUTTER = 0.014;
 
 /**

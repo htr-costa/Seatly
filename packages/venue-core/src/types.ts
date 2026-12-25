@@ -70,6 +70,21 @@ export type MosaicConfig = {
   strokeWidth: number;
 };
 
+/**
+ * A rising sun drawn with chairs: a half disc that stands on the first row of a ring, and colors
+ * that spread from it around the whole bowl, mixed chair by chair. The rings below mirror it.
+ */
+export type SunriseConfig = {
+  tierId: string;
+  /** Perimeter parameter of the middle of the disc. */
+  centerU: number;
+  /** Meters along the stand. */
+  radius: number;
+  disc: string;
+  /** Colors by distance from the middle of the disc, meters, nearest first. */
+  glow: Array<{ color: string; at: number }>;
+};
+
 export type BoardConfig = { text: string; background: string; color: string };
 
 /**
@@ -81,12 +96,16 @@ export type VenuePresentation = {
   seatColors: Record<string, string>;
   mosaicColor: string;
   mosaic?: MosaicConfig;
+  /** Replaces the colors per tier. */
+  sunrise?: SunriseConfig;
   /** Messages of the LED ribbons, repeated around the bowl. */
   ribbon: string[];
   /** Advertising boards around the pitch, repeated in order. */
   boards: BoardConfig[];
   /** Hospitality boxes under the front of this tier. */
   hospitality?: { tierId: string; boxWidth: number };
+  /** Water behind the side of the bowl at this perimeter parameter. */
+  harbor?: { centerU: number };
 };
 
 export type TeamInfo = { name: string; shortName: string; color: string };

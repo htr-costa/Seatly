@@ -91,37 +91,37 @@ vec3 stadiumLight(vec3 p, vec3 n, float ao) {
   float sky = (0.55 + 0.45 * n.y) * mix(1.0, 0.62 + 0.38 * dot(n, center), 0.85 * bowl);
   // Light bounced off the grass onto the lowest rows and the undersides.
   float bounce = exp(-max(o, 0.0) * 0.045) * (0.55 - 0.45 * n.y);
-  vec3 keyColor = mix(vec3(0.95, 1.0, 1.08), vec3(1.05, 1.0, 0.94), uInside);
+  vec3 keyColor = mix(vec3(1.02, 1.0, 1.02), vec3(1.0, 1.0, 1.0), uInside);
   // The rows around the eye fall into shade: they frame the view instead of competing with it.
   float shade = mix(0.5, 1.0, smoothstep(1.0, 13.0, distance(p, uEye)));
   return shade * (keyColor * key * reach * 2.3
-    + vec3(1.0, 0.63, 0.4) * warm * mix(0.15, 0.95, uInside)
-    + mix(vec3(0.30, 0.40, 0.58), vec3(0.20, 0.22, 0.30), uInside) * sky * ao * mix(0.95, 0.75, uInside)
-    + vec3(0.45, 0.6, 0.2) * bounce * 0.35 * ao);
+    + vec3(1.0, 0.80, 0.62) * warm * mix(0.15, 0.95, uInside)
+    + mix(vec3(0.34, 0.40, 0.56), vec3(0.24, 0.29, 0.42), uInside) * sky * ao * mix(0.95, 0.85, uInside)
+    + vec3(0.28, 0.5, 0.3) * bounce * 0.35 * ao);
 }
 
-/** Night grading of the stands seen from above: cool, dim toward the rim, silver at a graze. */
+/** Night grading of the stands seen from above: dim toward the rim, a cold sheen at a graze. */
 vec3 fromAbove(vec3 color, vec3 p, vec3 rake) {
   float out0 = 1.0 - uInside;
   if (out0 <= 0.0) return color;
   float o = bowlOffset(p.xz);
   float gray = dot(color, vec3(0.3, 0.5, 0.2));
-  vec3 cool = mix(color, gray * vec3(0.92, 1.05, 1.16), 0.42);
+  vec3 cool = mix(color, gray * vec3(0.92, 1.05, 1.2), 0.08);
   cool *= mix(1.24, 0.56, smoothstep(uRoofShape.x + 4.0, max(uRoofShape.y - 1.0, uRoofShape.x + 5.0), o));
   // The roof edge lights the straight sides more than the corners.
   vec2 q = max(abs(p.xz) - (uBowl.xy - uBowl.z), 0.0);
   cool *= 1.0 - 0.34 * smoothstep(0.1, 0.9, 2.0 * min(q.x, q.y) / (q.x + q.y + 1.0));
   float graze = 1.0 - max(dot(rake, normalize(uEye - p)), 0.0);
-  cool += vec3(0.62, 0.68, 0.76) * graze * graze * 0.70;
+  cool += vec3(0.40, 0.52, 0.80) * graze * graze * 0.34;
   return mix(color, cool, out0);
 }
 
-/** Warm air under the floodlights: thickens with distance and height, only inside the bowl. */
+/** Night air under the floodlights: thickens with distance and height, only inside the bowl. */
 vec3 applyHaze(vec3 color, vec3 p) {
   float d = distance(p, uEye);
   float h = smoothstep(min(6.0, uRoofShape.z * 0.5), uRoofShape.z, p.y);
-  float amount = uInside * (1.0 - exp(-max(d - 66.0, 0.0) * 0.0115)) * (0.08 + 0.60 * h);
-  vec3 haze = mix(vec3(0.30, 0.22, 0.22), vec3(0.78, 0.55, 0.46), h);
+  float amount = uInside * (1.0 - exp(-max(d - 66.0, 0.0) * 0.0095)) * (0.05 + 0.42 * h);
+  vec3 haze = mix(vec3(0.16, 0.20, 0.32), vec3(0.34, 0.42, 0.64), h);
   return mix(color, haze, amount);
 }
 
