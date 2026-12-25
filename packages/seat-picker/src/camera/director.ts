@@ -35,10 +35,16 @@ const START: Record<View["kind"], Params> = {
 
 type Flight = {
   from: CameraPose;
+  to: View;
   t: number;
   duration: number;
   kind: "toSeat" | "fromSeat" | "cruise";
 };
+
+const sameView = (a: View, b: View): boolean =>
+  a.kind === b.kind &&
+  (a.kind === "overview" || (b.kind !== "overview" && a.sectionIndex === b.sectionIndex)) &&
+  (a.kind !== "seat" || (b.kind === "seat" && a.seatIndex === b.seatIndex));
 
 /**
  * Owns the camera. A view (overview, section or seat) has three adjustable parameters that drags
@@ -53,13 +59,15 @@ export class CameraDirector {
   /** The overview is restored as the user left it. */
   private overviewParams: Params = { ...START.overview };
   private flight: Flight | null = null;
+  /** Views to pass after the current flight; the last one is always `view`. */
+  private ahead: View[] = [];
 
   constructor(
     private readonly venue: Venue,
     private readonly shape: BowlShape,
     private aspect: number,
   ) {
-    this.pose = this.poseOf(this.now);
+    this.pose = this.poseOf(this.view, this.now);
   }
 
   get flying(): boolean {
@@ -73,30 +81,70 @@ export class CameraDirector {
 
   setAspect(aspect: number): void {
     this.aspect = aspect;
-    if (!this.flight) this.pose = this.poseOf(this.now);
+    if (!this.flight) this.pose = this.poseOf(this.view, this.now);
   }
 
   /** Starts a flight to `view`, or cuts to it when `animate` is false. */
   setView(view: View, animate: boolean): void {
-    const from = this.pose;
     const previous = this.view;
     if (previous.kind === "overview") this.overviewParams = { ...this.goal };
+    const route = animate ? this.route(previous, view) : [];
     this.view = view;
-    this.goal = { ...(view.kind === "overview" ? this.overviewParams : START[view.kind]) };
+    this.goal = this.startOf(view);
     this.now = { ...this.goal };
-    const to = this.poseOf(this.now);
     if (!animate) {
       this.flight = null;
-      this.pose = to;
+      this.ahead = [];
+      this.pose = this.poseOf(view, this.now);
       return;
     }
-    const turn = Math.abs(nearestAngle(to.yaw, from.yaw) - from.yaw) / Math.PI;
+    // A flight that already goes the right way is finished, not started again.
+    if (this.flight && sameView(this.flight.to, route[0]!)) route.shift();
+    else this.flight = null;
+    this.ahead = route;
+    if (!this.flight) this.depart(previous);
+  }
+
+  /**
+   * Seats are only reached from the front of their own section, and left the same way: the
+   * straight line between a seat and any other place may cross the stand or the roof.
+   */
+  private route(previous: View, view: View): View[] {
+    const leg = this.flight;
+    const inFront = (sectionIndex: number): View => ({ kind: "section", sectionIndex });
+    // Close to the seats of this section, sitting or on the way in or out.
+    let near: number | null = null;
+    if (!leg && previous.kind === "seat") near = previous.sectionIndex;
+    if (leg && leg.kind !== "cruise" && leg.to.kind !== "overview") near = leg.to.sectionIndex;
+    const own = view.kind === "overview" ? null : view.sectionIndex;
+    const out: View[] = [];
+    if (near !== null && (near !== own || (view.kind === "seat" && !leg))) out.push(inFront(near));
+    if (view.kind === "seat" && near !== own) {
+      const there = !leg && previous.kind === "section" && previous.sectionIndex === own;
+      if (!there) out.push(inFront(view.sectionIndex));
+    }
+    out.push(view);
+    return out;
+  }
+
+  /** Starts the next leg of the route. */
+  private depart(previous: View): void {
+    const to = this.ahead.shift();
+    if (!to) return;
+    const from = this.pose;
+    const end = this.poseOf(to, this.startOf(to));
+    const turn = Math.abs(nearestAngle(end.yaw, from.yaw) - from.yaw) / Math.PI;
     this.flight = {
       from,
+      to,
       t: 0,
       duration: FLIGHT_BASE + FLIGHT_TURN * turn,
-      kind: view.kind === "seat" ? "toSeat" : previous.kind === "seat" ? "fromSeat" : "cruise",
+      kind: to.kind === "seat" ? "toSeat" : previous.kind === "seat" ? "fromSeat" : "cruise",
     };
+  }
+
+  private startOf(view: View): Params {
+    return { ...(view.kind === "overview" ? this.overviewParams : START[view.kind]) };
   }
 
   /** Pointer drag in pixels. Ignored in flight. */
@@ -138,8 +186,11 @@ export class CameraDirector {
     if (this.flight) {
       const f = this.flight;
       f.t = Math.min(1, f.t + dt / f.duration);
-      this.pose = this.flightPose(f, this.poseOf(this.now));
-      if (f.t >= 1) this.flight = null;
+      this.pose = this.flightPose(f, this.poseOf(f.to, this.startOf(f.to)));
+      if (f.t >= 1) {
+        this.flight = null;
+        this.depart(f.to);
+      }
       return true;
     }
     const k = 1 - Math.exp(-dt / DAMPING);
@@ -151,7 +202,7 @@ export class CameraDirector {
       this.now[key] = Math.abs(rest) < 1e-4 ? this.goal[key] : this.now[key] + rest * k;
       moving = true;
     }
-    if (moving) this.pose = this.poseOf(this.now);
+    if (moving) this.pose = this.poseOf(this.view, this.now);
     return moving;
   }
 
@@ -170,15 +221,15 @@ export class CameraDirector {
     }
   }
 
-  private poseOf(p: Params): CameraPose {
-    if (this.view.kind === "overview") {
+  private poseOf(view: View, p: Params): CameraPose {
+    if (view.kind === "overview") {
       return overviewPose(this.shape, this.aspect, { azimuth: p.a, elevation: p.b, zoom: p.c });
     }
-    if (this.view.kind === "section") {
+    if (view.kind === "section") {
       const pan = { x: p.a, y: p.b, zoom: p.c };
-      return sectionPose(this.venue, this.shape, this.view.sectionIndex, this.aspect, pan);
+      return sectionPose(this.venue, this.shape, view.sectionIndex, this.aspect, pan);
     }
-    return seatPose(this.venue, this.view.seatIndex, { yaw: p.a, pitch: p.b, fov: p.c });
+    return seatPose(this.venue, view.seatIndex, { yaw: p.a, pitch: p.b, fov: p.c });
   }
 
   private flightPose(f: Flight, to: CameraPose): CameraPose {

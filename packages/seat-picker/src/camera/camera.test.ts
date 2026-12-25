@@ -202,8 +202,64 @@ describe("CameraDirector", () => {
     }
   });
 
+  const picker = new VenuePicker(venue, shape);
+  /** Advances one frame and checks that nothing solid lies on the way. */
+  const step = (d: CameraDirector, name: string): boolean => {
+    const from = d.pose.position;
+    const moving = d.update(1 / 60);
+    const to = d.pose.position;
+    const delta: Vec3 = [to[0] - from[0], to[1] - from[1], to[2] - from[2]];
+    const length = Math.hypot(...delta);
+    if (length > 1e-6) {
+      const dir: Vec3 = [delta[0] / length, delta[1] / length, delta[2] / length];
+      const hit = picker.surface({ origin: from, dir });
+      expect(!hit || hit.distance > length, `${name} at ${to}`).toBe(true);
+      const [x, y, z] = to;
+      const o = offsetAt(shape, x, z);
+      const inRoof = o > shape.roof.inner && o < shape.parapet.outer;
+      const seated = y < shape.roof.outerY && o < shape.roof.outer;
+      expect(!inRoof || seated || y > shape.parapet.y, `${name} in the roof at ${to}`).toBe(true);
+    }
+    return moving;
+  };
+
+  it("takes a safe way however a flight is interrupted or skipped", () => {
+    // Top and bottom rows all around: the way out differs on the side of the overview camera.
+    const seats = venue.sections.flatMap((s, i) =>
+      i % 5 === 0 ? [s.tierId === "lower" ? s.rows[0]! : s.rows.at(-1)!] : [],
+    );
+    for (const row of seats) {
+      const id = venue.seatIds[row.seatStart + 1]!;
+      const own = section(id.split("-")[0]!);
+      const other = section("104");
+      const routes: View[][] = [
+        [sit(id), overview],
+        [own, sit(id), own, overview],
+        [own, overview, own],
+        [own, sit(id), overview],
+        [other, sit(id), other],
+        [sit(id), sit("110-R5-S3"), overview],
+        [own, other, overview],
+      ];
+      for (const route of routes) {
+        // Seconds between two orders: at once, early, in the middle and late in the flight.
+        for (const wait of [0, 0.4, 0.8]) {
+          const d = create();
+          const name = `${route.map((v) => JSON.stringify(v)).join(" > ")} every ${wait} s`;
+          for (const view of route) {
+            d.setView(view, true);
+            for (let t = 0; t < wait; t += 1 / 60) step(d, name);
+          }
+          for (let guard = 0; step(d, name); guard++) expect(guard, name).toBeLessThan(600);
+          const cut = create();
+          for (const view of route) cut.setView(view, false);
+          d.pose.position.forEach((v, k) => expect(v, name).toBeCloseTo(cut.pose.position[k]!, 4));
+        }
+      }
+    }
+  }, 20_000);
+
   it("never flies through a stand, wall or parapet", () => {
-    const picker = new VenuePicker(venue, shape);
     const d = create();
     const route: View[] = [];
     for (const id of ["318", "301", "304", "309", "333", "110", "125", "103", "207", "226", "A3"]) {
@@ -217,19 +273,7 @@ describe("CameraDirector", () => {
     route.push(section("318"), section("333"), section("104"), section("318"));
     for (const view of route) {
       d.setView(view, true);
-      let from = d.pose.position;
-      for (let moving = true; moving;) {
-        moving = d.update(1 / 60);
-        const to = d.pose.position;
-        const delta: Vec3 = [to[0] - from[0], to[1] - from[1], to[2] - from[2]];
-        const length = Math.hypot(...delta);
-        if (length > 1e-6) {
-          const dir: Vec3 = [delta[0] / length, delta[1] / length, delta[2] / length];
-          const hit = picker.surface({ origin: from, dir });
-          expect(!hit || hit.distance > length, `${JSON.stringify(view)} at ${to}`).toBe(true);
-        }
-        from = to;
-      }
+      while (step(d, JSON.stringify(view)));
     }
   });
 
