@@ -1,3 +1,4 @@
+import { getSunCenter } from "@seatly/venue-core";
 import { DoubleSide } from "three";
 import { glslColor, type SharedUniforms } from "./glsl";
 import { sceneMaterial } from "./materials";
@@ -8,6 +9,8 @@ import { MeshBuilder } from "./sweep";
 
 /** Mowing bands along the length of a football pitch. */
 const BANDS = 18;
+/** Width of a mown arc around the sun in the stand, meters. */
+const ARC = 5.6;
 const GOAL = { width: 7.32, height: 2.44, depth: 2 };
 const BOARD_HEIGHT = 1;
 
@@ -39,6 +42,11 @@ function grass(part: Part, shape: BowlShape, shared: SharedUniforms): void {
   });
   for (let i = 1; i < rim.length; i++) g.triangle(center, rim[i]!, rim[i - 1]!);
   const football = shape.config.sport === "football";
+  const sun = getSunCenter(shape.config, shape.outline);
+  // The mower follows the sun in the stand: its rings run on over the grass.
+  const band = sun
+    ? `distance(p, vec2(${sun.x.toFixed(2)}, ${sun.z.toFixed(2)})) / ${ARC.toFixed(1)}`
+    : `p.x / (2.0 * uBowl.x) * ${BANDS.toFixed(1)}`;
   part.add(
     g.build(),
     sceneMaterial({
@@ -53,29 +61,28 @@ float box(vec2 p, vec2 b) {
   float px = max(length(fwidth(p)) * 0.7, 1e-4);
   float o = bowlOffset(p);
   // Mowing bands: soft edges, alternating lean of the grass.
-  float band = p.x / (2.0 * uBowl.x) * ${BANDS.toFixed(1)};
+  float band = ${band};
   float s = sin(band * 3.14159);
   float stripe = smoothstep(-1.0, 1.0, s / max(fwidth(band) * 4.0, 0.12));
-  float cross = smoothstep(-1.0, 1.0, sin(p.y / uBowl.y * 9.0 * 1.5708) / 0.25);
   float wear = noise2(p * 0.09) * 0.6 + noise2(p * 0.45 + 9.0) * 0.4;
   float blades = noise2(p * 7.0) * 0.55 + noise2(p * vec2(23.0, 17.0)) * 0.45;
   blades = mix(blades, 0.5, smoothstep(0.05, 0.35, px));
-  vec3 grassColor = mix(${glslColor("#66871a")}, ${glslColor("#8caa22")}, stripe);
-  grassColor *= (0.93 + 0.14 * cross * 0.5) * (0.86 + 0.24 * wear) * (0.8 + 0.4 * blades);
+  vec3 grassColor = mix(${glslColor("#25633a")}, ${glslColor("#42813f")}, stripe);
+  grassColor *= (0.86 + 0.24 * wear) * (0.8 + 0.4 * blades);
   ${
     football
       ? `${FOOTBALL_LINES}
   // A line never gets thinner than a pixel: it fades instead of breaking up.
   float w = 0.07;
   float ink = (1.0 - smoothstep(w, w + px, line)) * min(1.0, 2.2 * w / px + 0.25);
-  grassColor = mix(grassColor, vec3(0.86, 0.9, 0.78), ink * 0.78);`
+  grassColor = mix(grassColor, vec3(0.88, 0.94, 0.92), ink * 0.78);`
       : ""
   }
   // Uneven light of four corners of lamps, and a darker run-off.
   float r = length(p / (uBowl.xy + 14.0));
   float light = mix(1.18, 0.78, smoothstep(0.15, 1.05, r));
   grassColor *= mix(1.0, 0.55, smoothstep(0.2, 3.4, o));
-  vec3 track = ${glslColor("#2a2d33")} * (0.8 + 0.3 * noise2(p * 3.0));
+  vec3 track = ${glslColor("#232b40")} * (0.8 + 0.3 * noise2(p * 3.0));
   grassColor = mix(grassColor, track, smoothstep(${(shape.boardOffset - 0.1).toFixed(2)}, ${(shape.boardOffset + 0.1).toFixed(2)}, o));
   color = grassColor * stadiumLight(vWorld, vec3(0.0, 1.0, 0.0), 1.0) * light * mix(0.86, 0.9, uInside);`,
     }),

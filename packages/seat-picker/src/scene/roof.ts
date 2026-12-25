@@ -54,8 +54,8 @@ export function createRoof(
   float ribs = smoothstep(0.46, 0.5, abs(fract(vUv.x / 2.1) - 0.5));
   // Pools of lamp light on the panels, stronger toward the back wall.
   float rows = pow(max(0.5 + 0.5 * cos((o - ${(roof.inner + 5).toFixed(2)}) * 6.2832 / 7.0), 0.0), 3.0);
-  color = ${glslColor("#6b564c")} * (0.10 + 0.55 * across * across + 0.35 * rows) * (1.0 - 0.45 * ribs);
-  color += ${glslColor("#ffcaa0")} * 0.05 * across;`,
+  color = ${glslColor("#48557c")} * (0.10 + 0.45 * across * across + 0.35 * rows) * (1.0 - 0.45 * ribs);
+  color += ${glslColor("#ffd9b0")} * 0.03 * across;`,
     }),
   );
 
@@ -70,7 +70,7 @@ export function createRoof(
     sceneMaterial({
       shared,
       fragment: /* glsl */ `${FADE}
-  color = ${glslColor("#241c1c")} + ${glslColor("#ffd9b4")} * (1.0 - smoothstep(0.0, 0.35, vUv.y)) * 0.5;`,
+  color = ${glslColor("#1b2747")} + ${glslColor("#ff6a4a")} * (1.0 - smoothstep(0.0, 0.4, vUv.y)) * 1.1;`,
     }),
   );
 
@@ -89,11 +89,13 @@ export function createRoof(
       fragment: /* glsl */ `
   float up = clamp((vWorld.y - ${top.top.toFixed(3)}) / ${(roof.outerY - top.top).toFixed(3)}, 0.0, 1.0);
   float wall = step(abs(vNormal.y), 0.5) * step(vWorld.y, ${roof.outerY.toFixed(3)});
-  float bay = fract(vUv.x / ${(TRUSS_SPACING / 2).toFixed(2)});
-  float scallop = 0.55 + 0.45 * cos((bay - 0.5) * 6.2832);
   float seams = smoothstep(0.485, 0.5, abs(fract(vUv.x / 1.4) - 0.5));
-  vec3 warm = ${glslColor("#e2a57c")} * (0.20 + 0.95 * pow(up, 1.6) * mix(1.0, scallop, 0.55)) * (1.0 - 0.18 * seams);
-  vec3 dark = ${glslColor("#0b0a0f")} * (0.6 + 0.6 * vNormal.y);
+  // The horizon: a line of coral light along the foot of the wall, night above it.
+  vec3 warm = ${glslColor("#33416e")} * (0.30 + 0.55 * pow(up, 1.6)) * (1.0 - 0.25 * seams);
+  warm += ${glslColor("#ff6a4a")} * (0.9 * exp(-up * 16.0) + 0.16 * exp(-up * 3.0));
+  vec3 dark = ${glslColor("#26345f")} * (0.35 + 0.35 * vNormal.y);
+  // A thin seam of the same light runs around the rim, seen from above.
+  dark += ${glslColor("#ff6a4a")} * 0.5 * step(vNormal.y, 0.5) * exp(-max(${parapet.y.toFixed(3)} - vWorld.y, 0.0) * 1.6) * (1.0 - uInside);
   color = mix(dark, warm, wall * mix(0.02, 1.0, uInside));`,
     }),
   );
@@ -136,7 +138,7 @@ export function createRoof(
       shared,
       fragment: /* glsl */ `${FADE}
   float low = 0.5 - 0.5 * vNormal.y;
-  color = ${glslColor("#cdb5a8")} * (0.10 + 0.42 * low + 0.25 * max(vNormal.y, 0.0));`,
+  color = ${glslColor("#d3dcf0")} * (0.10 + 0.42 * low + 0.25 * max(vNormal.y, 0.0));`,
     }),
   );
 
@@ -209,7 +211,7 @@ void main() {
   float d = length(vQuad);
   float core = (1.0 - smoothstep(0.06, 0.13, d)) * 7.0;
   float halo = pow(max(0.0, 1.0 - d), 3.0) * 0.95;
-  vec3 color = mix(vec3(1.0, 0.62, 0.36), vec3(1.0, 0.90, 0.76), 1.0 - smoothstep(0.0, 0.30, d));
+  vec3 color = mix(vec3(0.72, 0.84, 1.0), vec3(1.0, 0.97, 0.92), 1.0 - smoothstep(0.0, 0.30, d));
   gl_FragColor = vec4(color * (core + halo) * vPower, 1.0);
   #include <tonemapping_fragment>
   #include <colorspace_fragment>
@@ -244,7 +246,7 @@ function glowCurtain(part: Part, shape: BowlShape, shared: SharedUniforms): void
   band *= 1.0 - smoothstep(0.75, 1.0, abs(y));
   float far = smoothstep(62.0, 125.0, distance(vWorld, uEye));
   float ripple = 0.86 + 0.14 * sin(vUv.x * 0.55);
-  color = vec3(1.0, 0.70, 0.50) * band * ripple * far * uRoof * uGlow;`,
+  color = vec3(0.70, 0.84, 1.0) * band * ripple * far * uRoof * uGlow * 0.62;`,
       params: { transparent: true, depthWrite: false, blending: AdditiveBlending },
     }),
     4,

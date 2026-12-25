@@ -111,17 +111,14 @@ describe("tickerSpeed", () => {
 
 describe("buildSeatStates", () => {
   const venue = generateVenue(plain);
-  const none = new Uint8Array(venue.seatCount);
 
-  it("marks free, mosaic and chosen seats, and never a taken one as chosen", () => {
+  it("marks free and chosen seats, and never a taken one as chosen", () => {
     const availability = new Uint8Array(venue.seatCount).fill(1);
     availability[3] = 0;
-    const mosaic = none.slice();
-    mosaic[5] = 1;
-    const s = buildSeatStates(venue, availability, [2, 3], mosaic);
+    const s = buildSeatStates(venue, availability, [2, 3]);
     expect([...s.subarray(4 * 2, 4 * 2 + 4)]).toEqual([255, 0, 0, 128]);
     expect([...s.subarray(4 * 3, 4 * 3 + 4)]).toEqual([0, 0, 0, 0]);
-    expect([...s.subarray(4 * 5, 4 * 5 + 4)]).toEqual([255, 0, 255, 0]);
+    expect([...s.subarray(4 * 5, 4 * 5 + 4)]).toEqual([255, 0, 0, 0]);
   });
 });
 
