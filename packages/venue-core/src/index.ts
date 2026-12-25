@@ -9,3 +9,5 @@ export { AvailabilityError, createAvailabilitySnapshot } from "./availability";
 export type { SeatInfo, SectionSummary } from "./queries";
 export { getSeatInfo, getSectionOrder, getSectionSummary } from "./queries";
 export { rowHeight, rowOffset } from "./rows";
+export type { Vec3 } from "./section-geometry";
+export { getSectionFocus, getSectionPolygon } from "./section-geometry";
