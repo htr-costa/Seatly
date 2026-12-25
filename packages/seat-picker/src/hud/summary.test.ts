@@ -16,13 +16,13 @@ describe("summarizeSelection", () => {
     expect(summarizeSelection([seat(18000)])).toEqual({
       count: 1,
       totalCents: 18000,
-      label: "1 seat · $180.00",
+      label: "1 seat · $180",
     });
   });
 
   it("sums the prices of several seats", () => {
     const s = summarizeSelection([seat(18000), seat(18000)]);
-    expect(s.label).toBe("2 seats · $360.00");
+    expect(s.label).toBe("2 seats · $360");
     expect(s.totalCents).toBe(36000);
   });
 

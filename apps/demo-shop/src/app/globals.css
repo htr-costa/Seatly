@@ -1,0 +1,94 @@
+/* Tokens from DESIGN.md. */
+:root {
+  --bg-night: #07090f;
+  --surface-1: #121826;
+  --border: #2a3550;
+  --text-primary: #f2eee6;
+  --text-secondary: #c3c8d4;
+  --accent-floodlight: #ffc857;
+  --font-body: "Inter Variable", Inter, system-ui, sans-serif;
+  --font-display: "Barlow Condensed", "Arial Narrow", sans-serif;
+  color-scheme: dark;
+}
+
+body {
+  margin: 0;
+  background: var(--bg-night);
+  color: var(--text-primary);
+  font: 400 14px/20px var(--font-body);
+}
+
+.shop {
+  position: relative;
+  /* The dynamic viewport keeps the footer above mobile browser bars. */
+  height: 100vh;
+  height: 100dvh;
+}
+
+.confirm {
+  width: min(420px, calc(100vw - 32px));
+  box-sizing: border-box;
+  padding: 28px;
+  border: 1px solid var(--border);
+  border-radius: 12px;
+  background: var(--surface-1);
+  color: inherit;
+}
+.confirm::backdrop {
+  background: rgba(5, 7, 13, 0.6);
+}
+.confirm h2 {
+  margin: 0 0 4px;
+  font: 700 32px/36px var(--font-display);
+  letter-spacing: 0.02em;
+}
+.confirm p {
+  margin: 0;
+  color: var(--text-secondary);
+}
+.confirm ul {
+  margin: 20px 0;
+  padding: 0;
+  list-style: none;
+  font-variant-numeric: tabular-nums;
+}
+.confirm li {
+  display: flex;
+  justify-content: space-between;
+  gap: 16px;
+  padding: 10px 0;
+  border-top: 1px solid var(--border);
+}
+.confirm li:last-child {
+  font-weight: 600;
+}
+.confirm button {
+  width: 100%;
+  min-height: 48px;
+  margin-top: 20px;
+  border: 0;
+  border-radius: 3px;
+  background: var(--accent-floodlight);
+  color: #14100a;
+  font: 700 18px/22px var(--font-display);
+  letter-spacing: 0.07em;
+  text-transform: uppercase;
+  cursor: pointer;
+}
+.confirm button:focus-visible {
+  outline: 2px solid var(--accent-floodlight);
+  outline-offset: 2px;
+}
+
+.readout {
+  position: absolute;
+  top: 88px;
+  left: 36px;
+  margin: 0;
+  color: var(--text-secondary);
+  font:
+    400 12px/18px ui-monospace,
+    Consolas,
+    monospace;
+  pointer-events: none;
+}

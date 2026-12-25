@@ -10,6 +10,8 @@
     "test:e2e": "playwright test"
   },
   "dependencies": {
+    "@fontsource-variable/inter": "^5.3.2",
+    "@fontsource/barlow-condensed": "^5.3.1",
     "@seatly/seat-picker": "workspace:*",
     "@seatly/venue-core": "workspace:*",
     "next": "16.5.3",

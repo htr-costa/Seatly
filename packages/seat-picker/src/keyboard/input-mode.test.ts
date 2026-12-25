@@ -1,15 +1,10 @@
 import { describe, expect, it } from "vitest";
-import {
-  isRealPointerMove,
-  nextInputMode,
-  shouldApplyPick,
-  shouldClearOnLeave,
-} from "./input-mode";
+import { isRealPointerMove, nextInputMode, pointerOwnsHover } from "./input-mode";
 
 describe("input mode", () => {
-  it("ignores picks while the keyboard is the last input", () => {
-    expect(shouldApplyPick("keyboard")).toBe(false);
-    expect(shouldApplyPick("pointer")).toBe(true);
+  it("keeps the keyboard focus while the mouse rests or leaves", () => {
+    expect(pointerOwnsHover("keyboard")).toBe(false);
+    expect(pointerOwnsHover("pointer")).toBe(true);
   });
   it("last input wins", () => {
     expect(nextInputMode("pointer", "key")).toBe("keyboard");
@@ -17,10 +12,6 @@ describe("input mode", () => {
     expect(nextInputMode("keyboard", "pointerdown")).toBe("pointer");
     expect(nextInputMode("keyboard", "blur")).toBe("pointer");
     expect(nextInputMode("keyboard", "key")).toBe("keyboard");
-  });
-  it("keeps keyboard focus when the pointer leaves", () => {
-    expect(shouldClearOnLeave("keyboard")).toBe(false);
-    expect(shouldClearOnLeave("pointer")).toBe(true);
   });
 });
 
@@ -32,9 +23,11 @@ describe("touch input mode", () => {
     expect(nextInputMode("touch", "pointerdown")).toBe("pointer");
     expect(nextInputMode("touch", "key")).toBe("keyboard");
   });
-  it("touch pins hover: picks are ignored and leaving does not clear", () => {
-    expect(shouldApplyPick("touch")).toBe(false);
-    expect(shouldClearOnLeave("touch")).toBe(false);
+  it("stays in touch when the tapped control disappears and the focus goes nowhere", () => {
+    expect(nextInputMode("touch", "blur")).toBe("touch");
+  });
+  it("pins the tapped seat", () => {
+    expect(pointerOwnsHover("touch")).toBe(false);
   });
 });
 

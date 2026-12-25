@@ -2,7 +2,7 @@
 
 ## Status
 
-Accepted
+Accepted. drei and the single `InstancedMesh` are replaced by ADR 0005. The picker keeps its state in a small store of its own (`interaction/store.ts`) instead of Zustand.
 
 ## Context
 

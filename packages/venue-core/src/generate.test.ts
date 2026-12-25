@@ -1,6 +1,6 @@
 import { describe, expect, it } from "vitest";
 import { createOutline } from "./outline";
-import { generateVenue, VenueGenerationError } from "./generate";
+import { generateVenue, getOpeningCenter, VenueGenerationError } from "./generate";
 import type { VenueConfig } from "./types";
 
 const base: VenueConfig = {
@@ -180,6 +180,74 @@ describe("generateVenue", () => {
     };
     expect(() => generateVenue(cfg)).toThrow(VenueGenerationError);
     expect(() => generateVenue(cfg)).toThrow(/TINY/);
+  });
+
+  it("leaves an entrance without seats and keeps numbers contiguous", () => {
+    const opening = { rowFrom: 1, rowTo: 2, width: 3 };
+    const v = generateVenue({ ...base, sections: [{ ...base.sections[0]!, opening }] });
+    const full = venue.sections[0]!;
+    const cut = v.sections[0]!;
+    expect(cut.rows[0]!.seatCount).toBe(full.rows[0]!.seatCount);
+    const removed = full.rows[1]!.seatCount - cut.rows[1]!.seatCount;
+    expect(removed).toBeGreaterThanOrEqual(6);
+    expect(removed).toBeLessThanOrEqual(8);
+    // The gap in the middle row is at least as wide as the opening, plus one seat pitch.
+    const row = cut.rows[1]!;
+    const p = v.seats.positions;
+    let widest = 0;
+    for (let i = row.seatStart + 1; i < row.seatStart + row.seatCount; i++) {
+      widest = Math.max(
+        widest,
+        Math.hypot(p[3 * i]! - p[3 * i - 3]!, p[3 * i + 2]! - p[3 * i - 1]!),
+      );
+      expect(v.seatIds[i]).toBe(`S1-R2-S${i - row.seatStart + 1}`);
+    }
+    expect(widest).toBeGreaterThanOrEqual(3.4);
+  });
+
+  it("centers every row between its aisles", () => {
+    const p = venue.seats.positions;
+    venue.sections.forEach((sec, si) => {
+      const { from, to } = base.sections[si]!.span;
+      for (const row of sec.rows) {
+        const offset = 5 + row.index * 0.8;
+        const a = outline.point(from, offset);
+        const b = outline.point(to, offset);
+        const last = row.seatStart + row.seatCount - 1;
+        const left = Math.hypot(p[3 * row.seatStart]! - a.x, p[3 * row.seatStart + 2]! - a.z);
+        const right = Math.hypot(p[3 * last]! - b.x, p[3 * last + 2]! - b.z);
+        expect(Math.abs(left - right), `${sec.id} row ${row.index}`).toBeLessThan(0.02);
+        // Half the aisle, half a seat, and less than half a seat to spare.
+        expect(left).toBeGreaterThanOrEqual(0.2 + 0.25 - 0.01);
+        expect(left).toBeLessThan(0.2 + 0.25 + 0.25);
+      }
+    });
+  });
+
+  it("keeps the seats clear of one straight entrance, also around a corner", () => {
+    // From the straight end into the rounded corner: the middle of the arc moves with the row.
+    const section = {
+      ...base.sections[0]!,
+      span: { from: 0.05, to: 0.13 },
+      opening: { rowFrom: 0, rowTo: 3, width: 2 },
+    };
+    const v = generateVenue({ ...base, sections: [section] });
+    const u = getOpeningCenter(v.config, v.config.sections[0]!)!;
+    const n = outline.normal(u);
+    const middle = outline.point(u, 0);
+    const p = v.seats.positions;
+    for (let i = 0; i < v.seatCount; i++) {
+      const along = (p[3 * i]! - middle.x) * -n.z + (p[3 * i + 2]! - middle.z) * n.x;
+      expect(Math.abs(along), v.seatIds[i]).toBeGreaterThan(1 + 0.2);
+    }
+    expect(getOpeningCenter(base, base.sections[0]!)).toBeNull();
+  });
+
+  it("rejects an opening that takes a whole row", () => {
+    const opening = { rowFrom: 0, rowTo: 1, width: 500 };
+    expect(() => generateVenue({ ...base, sections: [{ ...base.sections[0]!, opening }] })).toThrow(
+      /S1.*opening/,
+    );
   });
 
   it("is deterministic", () => {

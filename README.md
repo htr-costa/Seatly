@@ -18,16 +18,18 @@ There is no real sales backend: payments, accounts and inventory are all simulat
 
 ## Status
 
-Early development. Exists: venue generation (`venue-core`, fictional Aurora Park with about 20,000 seats) and a night-time 3D stadium scene at `/dev/stadium` (instanced seats, bowl, roof, pitch, floodlights, bloom, quality presets, orbit camera). Pending: section hover, seat selection, zoom to section, view from seat, the basketball arena, and the shop pages and checkout. The 60 fps target on integrated GPUs is not yet measured on real hardware. Also pending: a non-color cue for occupied seats (states currently differ by color only).
+Works today: the full picking journey in Aurora Park, a fictional stadium with 41,960 seats in three rings. The home page of the demo shop opens the stadium at night; hovering a section lights its free seats and shows its price, a click flies to it, a click on a seat flies into its view, and the way back keeps the selection. Mouse, touch and keyboard all do the whole journey, and a list replaces the scene when WebGL is missing. The buy button hands the selection to the host page, which shows a simple confirmation.
+
+Pending: the basketball arena, the shop pages, a mock API and the checkout. The target of 60 fps on integrated GPUs is designed for but not yet measured on such a machine; see [Performance](#performance).
 
 ## Stack
 
-TypeScript, Next.js (App Router), React Three Fiber + drei + three.js, Zustand, pnpm workspaces, Vitest and Playwright. See [ADR 0001](docs/adr/0001-tech-stack.md). Rendering versions are recorded in [ADR 0004](docs/adr/0004-rendering-stack.md).
+TypeScript, Next.js (App Router), React Three Fiber, three.js, postprocessing, pnpm workspaces, Vitest and Playwright. See [ADR 0001](docs/adr/0001-tech-stack.md) for the choices, [ADR 0004](docs/adr/0004-rendering-stack.md) for versions and [ADR 0005](docs/adr/0005-scene-as-three-objects.md) for how the scene is built.
 
 ## Structure
 
-- `packages/venue-core`: venue schema, validation, geometry generation, price zones.
-- `packages/seat-picker`: the embeddable 3D picker component (night scene, quality presets and camera limits; no interaction yet).
+- `packages/venue-core`: venue schema, validation, geometry generation, price zones, seat queries.
+- `packages/seat-picker`: the embeddable 3D picker component: scene, camera, picking, interface and list fallback.
 - `apps/demo-shop`: the example shop (Next.js). Mock API and checkout are planned.
 
 ## Getting started
@@ -35,28 +37,61 @@ TypeScript, Next.js (App Router), React Three Fiber + drei + three.js, Zustand, 
 Requires Node >=26 and pnpm. pnpm is pinned via `packageManager` in `package.json`; install it with `npm i -g pnpm` (Node 25+ no longer ships corepack).
 
 ```sh
-pnpm install
+pnpm install     # also installs the git hooks
+pnpm dev:shop
+```
+
+Then open http://localhost:3000. `/dev/stadium` shows the same picker with a readout for diagnostics. Both accept `?quality=auto|high|medium|low` (default `auto`) and `?debug=1`, which exposes `window.__seatly` to scripts.
+
+For the real speed, use a production build: `pnpm build`, then `pnpm --filter @seatly/demo-shop start`.
+
+## Using the picker
+
+```tsx
+<SeatPicker
+  venue={venue} // generateVenue(config)
+  availability={availability} // one byte per seat, 0 is taken
+  event={event}
+  onSelectionChange={(seats) => {}}
+  onContinue={(seats) => {}} // the buy button: ids, labels and prices
+/>
+```
+
+It fills its container and adapts to the container's size, not the window's.
+
+## Tests
+
+```sh
 pnpm test
-```
-
-`pnpm install` also installs the git hooks.
-
-To see the stadium dev page:
-
-```sh
-pnpm --filter @seatly/demo-shop dev
-```
-
-Then open http://localhost:3000/dev/stadium. Add `?quality=high|medium|low` to pick a preset (default `high`; an unknown value falls back to `medium`). `low` turns off bloom and renders at DPR 1.
-
-A local-only Playwright smoke test checks that the canvas renders without console errors:
-
-```sh
 pnpm --filter @seatly/demo-shop exec playwright install chromium   # once
 pnpm --filter @seatly/demo-shop test:e2e
 ```
 
-It is not run by `pnpm test` or CI (headless WebGL in CI is deferred). Port 3000 must be free or already serving this app. It needs port 3000: it reuses a dev server already running there, otherwise it starts `pnpm dev -p 3000`. It uses software WebGL.
+The end-to-end tests run the whole journey with mouse, touch and keyboard, every quality preset, reduced motion and the list without WebGL. They use the real GPU, so they run locally only, not in `pnpm test` or CI. They reuse a dev server on port 3100 or start one.
+
+## Performance
+
+`apps/demo-shop/tools` has three scripts for the picture and its cost:
+
+- `capture.mjs` saves fixed camera poses as PNG, to compare changes side by side.
+- `perf.mjs` measures GPU and CPU time per frame, draw calls, triangles and texture memory of a production build, per preset and view.
+- `record.mjs` records the whole journey as a video (needs ffmpeg).
+
+Per frame at 1920x1080 on an RTX 5070, production build, vsync off (median):
+
+| Preset | View     | GPU ms | CPU ms | Draw calls | Triangles | Textures |
+| ------ | -------- | ------ | ------ | ---------- | --------- | -------- |
+| low    | overview | 0.26   | 0.3    | 142        | 294 k     | 3.5 MB   |
+| low    | section  | 0.21   | 0.2    | 55         | 213 k     | 3.5 MB   |
+| low    | seat     | 0.35   | 0.2    | 124        | 464 k     | 3.5 MB   |
+| medium | overview | 0.38   | 0.4    | 153        | 294 k     | 101 MB   |
+| medium | section  | 0.41   | 0.3    | 66         | 428 k     | 117 MB   |
+| medium | seat     | 0.48   | 0.3    | 136        | 585 k     | 117 MB   |
+| high   | overview | 0.45   | 0.4    | 157        | 294 k     | 149 MB   |
+| high   | section  | 0.49   | 0.3    | 70         | 428 k     | 164 MB   |
+| high   | seat     | 0.62   | 0.3    | 139        | 756 k     | 164 MB   |
+
+An idle picker draws no frames. These numbers compare versions and presets; a fast GPU says little about a slow one, and no integrated GPU or phone was measured yet.
 
 ## Contributing
 
