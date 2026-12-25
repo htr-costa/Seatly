@@ -6,4 +6,6 @@ export type { GeneratedRow, GeneratedSection, SeatBuffers, Venue } from "./gener
 export { generateVenue, VenueGenerationError } from "./generate";
 export { auroraPark } from "./venues/aurora-park";
 export { AvailabilityError, createAvailabilitySnapshot } from "./availability";
+export type { SeatInfo, SectionSummary } from "./queries";
+export { getSeatInfo, getSectionOrder, getSectionSummary } from "./queries";
 export { rowHeight, rowOffset } from "./rows";
