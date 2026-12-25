@@ -247,3 +247,106 @@ test("back button returns to the overview and keeps the selection", async ({ pag
   await expect(page.getByText(/^1 seat · /)).toBeVisible();
   await expect(page.getByTestId("selection-count")).toHaveText("1");
 });
+
+test("keyboard can zoom, select and go back", async ({ page }) => {
+  test.setTimeout(180_000);
+  await openLow(page);
+  const root = page.getByRole("application");
+  const live = page.locator("[aria-live='polite']");
+  await page.keyboard.press("Tab");
+  await expect(root).toBeFocused();
+
+  await page.keyboard.press("ArrowRight");
+  await expect(root).toHaveAttribute("data-hover-section", /.+/);
+  await expect(live).toContainText("free");
+  await expect(page.getByRole("tooltip")).toContainText("free");
+  const firstText = await live.textContent();
+  await page.keyboard.press("ArrowRight");
+  await expect(live).not.toHaveText(firstText ?? "");
+
+  await page.keyboard.press("Enter");
+  await expect(page.locator("[data-view='section']")).toBeVisible(SLOW);
+  await expect(live).toContainText(/^Row \d+, seat \d+/);
+  const seatText = await live.textContent();
+  await page.keyboard.press("ArrowRight");
+  await expect(live).not.toHaveText(seatText ?? "");
+
+  await page.keyboard.press("Space");
+  await expect(page.getByTestId("selection-count")).toHaveText("1", SLOW);
+  await expect(live).toContainText("selected");
+
+  await page.keyboard.press("Escape");
+  await expect(page.locator("[data-view='overview']")).toBeVisible(SLOW);
+  await expect(page.getByTestId("selection-count")).toHaveText("1");
+});
+
+test("keyboard focus survives a resting mouse during the zoom animation", async ({ page }) => {
+  test.setTimeout(180_000);
+  await openLow(page);
+  const box = (await page.locator("canvas").boundingBox())!;
+  await page.mouse.move(box.x + box.width / 2, box.y + box.height * 0.6, { steps: 3 });
+  const live = page.locator("[aria-live='polite']");
+  await page.keyboard.press("Tab");
+  await page.keyboard.press("ArrowRight");
+  await page.keyboard.press("Enter");
+  await expect(page.locator("[data-view='section']")).toBeVisible(SLOW);
+  await expect(live).toContainText(/^Row \d+, seat \d+/);
+  const text = (await live.textContent()) ?? "";
+  // Let the zoom animation finish, re-checking that nothing replaces the focused seat.
+  for (let i = 0; i < 8; i++) {
+    await page.waitForTimeout(500);
+    await expect(live).toHaveText(text);
+    await expect(page.getByRole("tooltip")).toContainText(
+      text.split(", ").slice(0, 2).join(" · ").replace("seat", "Seat"),
+    );
+  }
+});
+
+/** Rests the mouse on an available seat, then moves keyboard focus to a neighbor. */
+async function restMouseThenKeyboard(page: Page): Promise<{ mouseText: string; keyText: string }> {
+  await enterSectionAndFindSeat(page, "available");
+  const tooltip = page.getByRole("tooltip");
+  const mouseText = (await tooltip.textContent()) ?? "";
+  await page.getByRole("application").focus();
+  for (const key of ["ArrowRight", "ArrowLeft", "ArrowUp", "ArrowDown"]) {
+    await page.keyboard.press(key);
+    const text = (await tooltip.textContent()) ?? "";
+    if (text !== mouseText) return { mouseText, keyText: text };
+  }
+  throw new Error("keyboard focus never left the seat under the mouse");
+}
+
+test("a click without moving acts on the seat under the mouse, not the keyboard one", async ({
+  page,
+}) => {
+  test.setTimeout(180_000);
+  const { mouseText, keyText } = await restMouseThenKeyboard(page);
+  await page.mouse.down();
+  await page.mouse.up();
+  await expect(page.getByTestId("selection-count")).toHaveText("1", SLOW);
+  await expect(page.getByRole("tooltip")).toHaveText(mouseText);
+  expect(mouseText).not.toBe(keyText);
+});
+
+test("moving the mouse after keyboard use hovers the seat under the cursor", async ({ page }) => {
+  test.setTimeout(180_000);
+  const { keyText } = await restMouseThenKeyboard(page);
+  // A few px away: the cursor is still over the original seat, never over the keyboard one,
+  // unless the neighbor lies that way, so try each direction.
+  const tooltip = page.getByRole("tooltip");
+  let moved = false;
+  for (const [dx, dy] of [
+    [-4, 0],
+    [4, 0],
+    [0, -4],
+    [0, 4],
+  ] as const) {
+    await page.mouse.move(lastPointer[0] + dx, lastPointer[1] + dy);
+    await page.waitForTimeout(1500);
+    if ((await tooltip.count()) === 0 || (await tooltip.textContent()) !== keyText) {
+      moved = true;
+      break;
+    }
+  }
+  expect(moved).toBe(true);
+});
