@@ -16,6 +16,7 @@ export function resolveCanvasClick(
   view: View,
   hoveredSection: number | null,
   hoveredSeat: number | null,
+  pointerType = "mouse",
 ): CanvasClickAction {
   if (view.kind === "section" && hoveredSeat !== null) {
     return { type: "seat", seatIndex: hoveredSeat };
@@ -26,5 +27,7 @@ export function resolveCanvasClick(
   ) {
     return { type: "enter", sectionIndex: hoveredSection };
   }
-  return view.kind === "overview" ? { type: "none" } : { type: "back" };
+  // Seats are smaller than a finger: a touch that misses them must not close the section.
+  if (view.kind === "overview" || pointerType === "touch") return { type: "none" };
+  return { type: "back" };
 }

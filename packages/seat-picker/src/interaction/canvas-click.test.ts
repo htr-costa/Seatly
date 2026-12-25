@@ -26,4 +26,13 @@ describe("resolveCanvasClick", () => {
   it("goes back on empty background when zoomed", () => {
     expect(resolveCanvasClick(zoomed, null, null)).toEqual({ type: "back" });
   });
+
+  it("ignores a touch that misses the seats: a fat finger must not close the section", () => {
+    expect(resolveCanvasClick(zoomed, null, null, "touch")).toEqual({ type: "none" });
+    expect(resolveCanvasClick(zoomed, 3, null, "touch")).toEqual({ type: "none" });
+    expect(resolveCanvasClick(zoomed, 4, null, "touch")).toEqual({
+      type: "enter",
+      sectionIndex: 4,
+    });
+  });
 });

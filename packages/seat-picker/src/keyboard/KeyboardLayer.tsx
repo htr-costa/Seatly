@@ -138,6 +138,8 @@ export function KeyboardLayer({
     };
     let lastPointer: { x: number; y: number } | null = null;
     const onPointerMove = (e: PointerEvent) => {
+      // Touch drags are camera gestures, not a switch back to mouse hover.
+      if (e.pointerType === "touch") return;
       const next = { x: e.clientX, y: e.clientY };
       // Tiny or repeated moves (layout shifts under a resting mouse) do not end keyboard mode.
       if (!isRealPointerMove(lastPointer, next)) return;

@@ -350,3 +350,112 @@ test("moving the mouse after keyboard use hovers the seat under the cursor", asy
   }
   expect(moved).toBe(true);
 });
+
+test.describe("without WebGL", () => {
+  test.beforeEach(async ({ page }) => {
+    await page.addInitScript(() => {
+      const original = HTMLCanvasElement.prototype.getContext;
+      HTMLCanvasElement.prototype.getContext = function (
+        this: HTMLCanvasElement,
+        kind: string,
+        ...rest: unknown[]
+      ) {
+        if (/webgl/.test(kind)) return null;
+        return (original as (...a: unknown[]) => unknown).call(this, kind, ...rest) as never;
+      } as typeof HTMLCanvasElement.prototype.getContext;
+    });
+  });
+
+  test("fallback list renders when WebGL is blocked", async ({ page }) => {
+    await page.goto(LOW);
+    await expect(page.getByText("3D view unavailable. Pick seats from the list.")).toBeVisible(
+      SLOW,
+    );
+    await expect(page.locator("canvas")).toHaveCount(0);
+    // Sections are listed with price and free counts.
+    const sections = page.locator("[data-fallback='list'] li button");
+    expect(await sections.count()).toBeGreaterThan(5);
+    await expect(sections.first()).toContainText(/\$\d+\.\d{2} · (\d+ free|sold out)/);
+
+    await sections.first().click();
+    await expect(page.locator("[data-view='section']")).toBeVisible();
+    const seats = page.locator("[data-fallback='list'] button[aria-pressed]:not([disabled])");
+    await seats.nth(0).click();
+    await expect(seats.nth(0)).toHaveAttribute("aria-pressed", "true");
+    await expect(page.getByTestId("selection-count")).toHaveText("1");
+    await expect(page.getByText(/^1 seat · \$[\d,]+\.\d{2}$/)).toBeVisible();
+
+    for (let i = 1; i < 9; i++) await seats.nth(i).click();
+    await expect(page.getByTestId("selection-count")).toHaveText("8");
+    await expect(page.getByRole("status")).toContainText("You can select up to 8 seats.");
+
+    // Back keeps the selection; Continue reports it.
+    await page.getByRole("button", { name: "All sections" }).first().click();
+    await expect(page.locator("[data-view='overview']")).toBeVisible();
+    await page.getByRole("button", { name: "Continue" }).click();
+    await expect(page.getByTestId("continued-seats")).not.toHaveText("none");
+  });
+});
+
+test.describe("touch", () => {
+  test.use({ hasTouch: true, viewport: { width: 390, height: 844 } });
+
+  test("tap enters a section, tap selects a seat and shows the card", async ({ page }) => {
+    test.setTimeout(240_000);
+    await openLow(page);
+    const box = (await page.locator("canvas").boundingBox())!;
+    const at = (fx: number, fy: number): [number, number] => [
+      box.x + box.width * fx,
+      box.y + box.height * fy,
+    ];
+    const sectionView = page.locator("[data-view='section']");
+    const card = page.getByRole("group", { name: /Seat details/ });
+    const count = page.getByTestId("selection-count");
+
+    // Overview: a tap on a section zooms, without a tooltip.
+    outer: for (const fy of [0.3, 0.38, 0.46, 0.55, 0.62, 0.7]) {
+      for (const fx of [0.5, 0.35, 0.65, 0.2, 0.8]) {
+        await page.touchscreen.tap(...at(fx, fy));
+        await page.waitForTimeout(500);
+        if (await sectionView.isVisible()) break outer;
+      }
+    }
+    await expect(sectionView).toBeVisible(SLOW);
+    await expect(page.getByRole("tooltip")).toHaveCount(0);
+    await page.waitForTimeout(3500);
+
+    // Zoomed: tap seats until one gets selected, then its card is shown.
+    let picked: [number, number] | null = null;
+    scan: for (let fy = 0.35; fy <= 0.8; fy += 0.025) {
+      for (let fx = 0.2; fx <= 0.8; fx += 0.025) {
+        if (!(await sectionView.isVisible())) throw new Error("tap left the section view");
+        const pos = at(fx, fy);
+        await page.touchscreen.tap(...pos);
+        await page.waitForTimeout(250);
+        if ((await count.textContent()) === "1") {
+          picked = pos;
+          break scan;
+        }
+      }
+    }
+    expect(picked).not.toBeNull();
+    await expect(card).toBeVisible();
+    await expect(card).toContainText(/Row \d+ · Seat \d+/);
+    await expect(card).toContainText("Selected");
+    await expect(card.getByRole("button", { name: "View from this seat" })).toBeVisible();
+    await page.screenshot({
+      path: process.env.SEATLY_SHOT_DIR
+        ? `${process.env.SEATLY_SHOT_DIR}/touch-card.png`
+        : undefined,
+    });
+
+    // The card's button views the seat through the shared logic.
+    await card.getByRole("button", { name: "View from this seat" }).tap();
+    await expect(page.getByTestId("viewed-seat")).not.toHaveText("none");
+
+    // Tapping the selected seat removes it and hides the card.
+    await page.touchscreen.tap(...picked!);
+    await expect(count).toHaveText("0");
+    await expect(card).toBeHidden();
+  });
+});

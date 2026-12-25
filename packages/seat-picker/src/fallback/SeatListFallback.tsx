@@ -1,0 +1,129 @@
+"use client";
+
+import type { Venue } from "@seatly/venue-core";
+import { useMemo } from "react";
+import { formatPrice } from "../hud/format";
+import { buttonBase, glass } from "../hud/styles";
+import type { InteractionStore } from "../interaction/store";
+import { useInteraction } from "../interaction/use-interaction";
+import { buildSeatRows, buildSectionList } from "./list-model";
+
+export const FALLBACK_TEXT = "3D view unavailable. Pick seats from the list.";
+
+/** 2D list used without WebGL: same store as the 3D picker, so selection and summary are shared. */
+export function SeatListFallback({
+  venue,
+  availability,
+  store,
+}: {
+  venue: Venue;
+  availability: Uint8Array;
+  store: InteractionStore;
+}) {
+  const view = useInteraction(store, (s) => s.view);
+  const selected = useInteraction(store, (s) => s.selected);
+  const selectedSet = useMemo(() => new Set(selected), [selected]);
+  const sections = useMemo(() => buildSectionList(venue, availability), [venue, availability]);
+  const sectionIndex = view.kind === "section" ? view.sectionIndex : -1;
+  const rows = useMemo(
+    () => (sectionIndex >= 0 ? buildSeatRows(venue, availability, sectionIndex) : []),
+    [venue, availability, sectionIndex],
+  );
+
+  return (
+    <div
+      data-fallback="list"
+      data-view={view.kind}
+      style={{
+        position: "absolute",
+        inset: 0,
+        overflowY: "auto",
+        padding: "16px 16px 88px",
+        color: "#F2EEE6",
+        background: "#0B0F1A",
+        fontSize: 14,
+        lineHeight: "20px",
+      }}
+    >
+      <p style={{ margin: "0 0 16px", color: "#A9B1C3" }}>{FALLBACK_TEXT}</p>
+      {sectionIndex < 0 ? (
+        <ul style={{ listStyle: "none", margin: 0, padding: 0, display: "grid", gap: 8 }}>
+          {sections.map((s) => (
+            <li key={s.index}>
+              <button
+                type="button"
+                className="seatly-hud-btn"
+                onClick={() => store.enterSection(s.index)}
+                style={{
+                  ...glass,
+                  ...buttonBase,
+                  width: "100%",
+                  display: "flex",
+                  justifyContent: "space-between",
+                  gap: 12,
+                  textAlign: "left",
+                  fontVariantNumeric: "tabular-nums",
+                }}
+              >
+                <span>{s.label}</span>
+                <span>
+                  {formatPrice(s.priceCents)} ·{" "}
+                  {s.freeCount === 0 ? "sold out" : `${s.freeCount} free`}
+                </span>
+              </button>
+            </li>
+          ))}
+        </ul>
+      ) : (
+        <div>
+          <button
+            type="button"
+            className="seatly-hud-btn"
+            onClick={() => store.back()}
+            style={{ ...glass, ...buttonBase, background: "#1B2335", marginBottom: 16 }}
+          >
+            All sections
+          </button>
+          <h2 style={{ fontSize: 20, lineHeight: "28px", margin: "0 0 12px" }}>
+            {venue.sections[sectionIndex]?.name}
+          </h2>
+          {rows.map((r) => (
+            <div key={r.row} role="group" aria-label={`Row ${r.row}`} style={{ marginBottom: 12 }}>
+              <div style={{ color: "#A9B1C3", marginBottom: 4 }}>Row {r.row}</div>
+              <div style={{ display: "flex", flexWrap: "wrap", gap: 4 }}>
+                {r.seats.map((seat) => {
+                  const isSelected = selectedSet.has(seat.index);
+                  const accessible = venue.seats.accessible[seat.index] === 1;
+                  return (
+                    <button
+                      key={seat.index}
+                      type="button"
+                      className="seatly-hud-btn"
+                      disabled={!seat.available}
+                      aria-pressed={isSelected}
+                      aria-label={`Row ${r.row}, seat ${seat.number}${accessible ? ", accessible" : ""}${seat.available ? "" : ", unavailable"}`}
+                      onClick={() => store.toggleSeat(seat.index)}
+                      style={{
+                        ...buttonBase,
+                        padding: "0 4px",
+                        fontVariantNumeric: "tabular-nums",
+                        background: isSelected ? "#3B82F6" : "#1B2335",
+                        color: seat.available ? "#F2EEE6" : "#6B7280",
+                        border: `1px solid ${isSelected ? "#E6F0FF" : "#2A3550"}`,
+                        textDecoration: seat.available ? "none" : "line-through",
+                      }}
+                    >
+                      {isSelected ? "✓ " : ""}
+                      {seat.number}
+                      {accessible ? " (acc.)" : ""}
+                    </button>
+                  );
+                })}
+              </div>
+            </div>
+          ))}
+        </div>
+      )}
+    </div>
+  );
+}
