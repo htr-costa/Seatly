@@ -52,6 +52,12 @@ await page.addStyleTag({
 });
 
 await page.mouse.move(width / 2, 1);
+// The scene fades in once it is ready.
+await page.waitForFunction(
+  () => getComputedStyle(document.querySelector(".seatly-stage")).opacity === "1",
+  undefined,
+  { timeout: 20_000 },
+);
 const settled = () =>
   page.waitForFunction(
     () => document.querySelector(".seatly")?.getAttribute("data-settled") === "true",
