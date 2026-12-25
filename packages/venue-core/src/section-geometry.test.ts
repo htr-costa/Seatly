@@ -18,8 +18,8 @@ function seatsOf(si: number) {
   return out;
 }
 
-const sample = ["L-N1", "L-A-N1"].map((id) => venue.sections.findIndex((s) => s.id === id));
-const corner = venue.sections.findIndex((s) => s.id === "L-NE");
+const sample = ["107", "A1"].map((id) => venue.sections.findIndex((s) => s.id === id));
+const corner = venue.sections.findIndex((s) => s.id === "105");
 const varied = [...sample, corner];
 
 describe("getSectionPolygon", () => {
@@ -72,7 +72,7 @@ describe("getSectionFocus", () => {
   });
 
   it("focus outward is unit and points away from the pitch", () => {
-    expect(venue.sections).toHaveLength(32);
+    expect(venue.sections).toHaveLength(108);
     for (let si = 0; si < venue.sections.length; si++) {
       const { center, outward } = getSectionFocus(venue, si);
       expect(Math.hypot(outward.x, outward.z)).toBeCloseTo(1, 6);

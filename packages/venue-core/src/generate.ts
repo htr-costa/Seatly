@@ -2,13 +2,39 @@ import { parseVenueConfig } from "./config";
 import type { GeneratedRow, GeneratedSection, Venue } from "./generated-types";
 import { createOutline } from "./outline";
 import { rowHeight, rowOffset } from "./rows";
-import type { VenueConfig } from "./types";
+import type { SectionConfig, VenueConfig } from "./types";
 
 export class VenueGenerationError extends Error {
   constructor(message: string) {
     super(message);
     this.name = "VenueGenerationError";
   }
+}
+
+/** Seat places removed by an entrance, `to` exclusive. Empty when from === to. */
+type Skip = { from: number; to: number };
+
+function openingSlots(
+  section: SectionConfig,
+  row: number,
+  arc: number,
+  slots: number,
+  gap: number,
+  seatWidth: number,
+): Skip {
+  const o = section.opening;
+  if (!o || row < o.rowFrom || row >= o.rowTo) return { from: 0, to: 0 };
+  // A place is removed when its seat would touch the opening, centered in the section.
+  const first = (arc / 2 - o.width / 2 - gap / 2) / seatWidth;
+  const last = (arc / 2 + o.width / 2 - gap / 2) / seatWidth;
+  const from = Math.min(slots, Math.max(0, Math.floor(first + 1e-6)));
+  const to = Math.max(from, Math.min(slots, Math.ceil(last - 1e-6)));
+  if (to - from >= slots) {
+    throw new VenueGenerationError(
+      `Section "${section.id}" row ${row + 1} has no room for a seat beside its opening`,
+    );
+  }
+  return { from, to };
 }
 
 /** Builds the seat layout described by `config`. Pure and deterministic. */
@@ -23,7 +49,8 @@ export function generateVenue(input: VenueConfig): Venue {
   const zoneIndexById = new Map(config.zones.map((z, i) => [z.id, i]));
 
   // Pass 1: count seats per row.
-  type Plan = { rowIndex: number; offset: number; y: number; count: number };
+  // `slots` are the seat places that fit; an opening leaves `count` of them with a seat.
+  type Plan = { rowIndex: number; offset: number; y: number; slots: number; skip: Skip };
   const plans: Plan[][] = [];
   let total = 0;
   for (const section of config.sections) {
@@ -46,8 +73,9 @@ export function generateVenue(input: VenueConfig): Venue {
           `Section "${section.id}" row ${r + 1} has no room for a seat (arc ${arc.toFixed(2)} m)`,
         );
       }
-      rows.push({ rowIndex: r, offset, y: rowHeight(tier, r), count });
-      sectionSeats += count;
+      const skip = openingSlots(section, r, arc, count, config.sectionGap, tier.seatWidth);
+      rows.push({ rowIndex: r, offset, y: rowHeight(tier, r), slots: count, skip });
+      sectionSeats += count - (skip.to - skip.from);
     }
     if (sectionSeats === 0) {
       throw new VenueGenerationError(`Section "${section.id}" has no seats`);
@@ -75,7 +103,8 @@ export function generateVenue(input: VenueConfig): Venue {
     for (const plan of plans[si]!) {
       const rowStart = cursor;
       const startArc = outline.arcLength(0, section.span.from, plan.offset) + config.sectionGap / 2;
-      for (let i = 0; i < plan.count; i++) {
+      for (let i = 0; i < plan.slots; i++) {
+        if (i >= plan.skip.from && i < plan.skip.to) continue;
         const u = outline.paramAtArc(startArc + tier.seatWidth * (i + 0.5), plan.offset);
         const p = outline.point(u, plan.offset);
         const n = outline.normal(u);
@@ -86,12 +115,12 @@ export function generateVenue(input: VenueConfig): Venue {
         sectionIndex[cursor] = si;
         zoneIndex[cursor] = zi;
         accessible[cursor] = section.kind === "accessible" ? 1 : 0;
-        const id = `${section.id}-R${plan.rowIndex + 1}-S${i + 1}`;
+        const id = `${section.id}-R${plan.rowIndex + 1}-S${cursor - rowStart + 1}`;
         seatIds[cursor] = id;
         seatIndexById.set(id, cursor);
         cursor++;
       }
-      rows.push({ index: plan.rowIndex, seatStart: rowStart, seatCount: plan.count });
+      rows.push({ index: plan.rowIndex, seatStart: rowStart, seatCount: cursor - rowStart });
     }
     sections.push({
       id: section.id,

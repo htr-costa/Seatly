@@ -157,4 +157,59 @@ describe("parseVenueConfig", () => {
     c.sections = Array.from({ length: 65536 }, (_, i) => ({ ...s, id: `s${i}` }));
     expect(() => parseVenueConfig(c)).toThrow(/65535 sections/);
   });
+
+  describe("presentation", () => {
+    const look = () => ({
+      seatColors: { lower: "#112233" },
+      mosaicColor: "#ffffff",
+      mosaic: {
+        text: "TEST",
+        tierId: "lower",
+        centerU: 0.25,
+        rows: { from: 1, to: 9 },
+        letterWidth: 8,
+        letterGap: 1,
+        strokeWidth: 2,
+      },
+      ribbon: ["HELLO"],
+      boards: [{ text: "AD", background: "#000000", color: "#ffffff" }],
+      hospitality: { tierId: "lower", boxWidth: 4 },
+    });
+    const parse = (change: (l: ReturnType<typeof look>) => void) => {
+      const l = look();
+      change(l);
+      return () => parseVenueConfig({ ...valid(), presentation: l });
+    };
+
+    it("accepts a complete presentation and keeps it", () => {
+      expect(parse(() => {})().presentation?.mosaic?.text).toBe("TEST");
+    });
+    it("rejects text the mosaic cannot draw", () => {
+      expect(parse((l) => (l.mosaic.text = "ÇÃO"))).toThrow(/presentation.mosaic.text/);
+    });
+    it("rejects unknown tiers and rows outside the tier", () => {
+      expect(parse((l) => (l.mosaic.tierId = "nope"))).toThrow(/mosaic.tierId.*nope/);
+      expect(parse((l) => (l.hospitality.tierId = "nope"))).toThrow(/hospitality.tierId.*nope/);
+      expect(parse((l) => (l.mosaic.rows.to = 11))).toThrow(/mosaic.rows/);
+      expect(parse((l) => ((l.seatColors as Record<string, string>).x = "#000000"))).toThrow(
+        /seatColors.*"x"/,
+      );
+    });
+    it("rejects colors that are not #rrggbb", () => {
+      expect(parse((l) => (l.mosaicColor = "red"))).toThrow(/mosaicColor.*#rrggbb/);
+    });
+  });
+
+  it("rejects an opening outside the tier or with inverted rows", () => {
+    const withOpening = (rowFrom: number, rowTo: number) => () => {
+      const c = valid();
+      return parseVenueConfig({
+        ...c,
+        sections: [{ ...c.sections[0]!, opening: { rowFrom, rowTo, width: 2 } }],
+      });
+    };
+    expect(withOpening(2, 6)).not.toThrow();
+    expect(withOpening(2, 11)).toThrow(/opening/);
+    expect(withOpening(6, 2)).toThrow(/opening/);
+  });
 });

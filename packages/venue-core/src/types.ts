@@ -6,6 +6,8 @@ export type PriceZone = { id: string; name: string; basePriceCents: number };
 /** All lengths in meters. */
 export type TierConfig = {
   id: string;
+  /** Shown to people, for example "Upper Tier". */
+  name?: string;
   startOffset: number;
   rowCount: number;
   rowDepth: number;
@@ -29,7 +31,16 @@ export type SectionConfig = {
   span: { from: number; to: number };
   /** 0-based rows, `to` exclusive. Limits the rows used. */
   rowRange?: { from: number; to: number };
+  /** Short number people read on signs, for example "318". Defaults to the id. */
+  label?: string;
+  /** Stand the section belongs to, for example "Meridian Stand". */
+  stand?: string;
+  /** Entrance (vomitory) in the middle of the section: these seats do not exist. */
+  opening?: SectionOpening;
 };
+
+/** Rows are 0-based and `rowTo` is exclusive; `width` is in meters along the row. */
+export type SectionOpening = { rowFrom: number; rowTo: number; width: number };
 
 export type VenueConfig = {
   id: string;
@@ -41,4 +52,51 @@ export type VenueConfig = {
   tiers: TierConfig[];
   zones: PriceZone[];
   sections: SectionConfig[];
+  presentation?: VenuePresentation;
+};
+
+/** Venue name spelled with seat colors across a stand. */
+export type MosaicConfig = {
+  /** A to Z, 0 to 9 and spaces. */
+  text: string;
+  tierId: string;
+  /** Perimeter parameter at the middle of the text. */
+  centerU: number;
+  /** 0-based rows covered by the letters, `to` exclusive. */
+  rows: { from: number; to: number };
+  /** Meters. */
+  letterWidth: number;
+  letterGap: number;
+  strokeWidth: number;
+};
+
+export type BoardConfig = { text: string; background: string; color: string };
+
+/**
+ * How the venue looks, kept as data so the scene has no venue-specific code (ADR 0002).
+ * Colors are `#rrggbb` in sRGB.
+ */
+export type VenuePresentation = {
+  /** Seat color per tier id. */
+  seatColors: Record<string, string>;
+  mosaicColor: string;
+  mosaic?: MosaicConfig;
+  /** Messages of the LED ribbons, repeated around the bowl. */
+  ribbon: string[];
+  /** Advertising boards around the pitch, repeated in order. */
+  boards: BoardConfig[];
+  /** Hospitality boxes under the front of this tier. */
+  hospitality?: { tierId: string; boxWidth: number };
+};
+
+export type TeamInfo = { name: string; shortName: string; color: string };
+
+/** The match being sold. Separate from the venue, which hosts many events. */
+export type EventInfo = {
+  id: string;
+  competition: string;
+  /** Already formatted for display, in the venue's local time. */
+  dateLabel: string;
+  home: TeamInfo;
+  away: TeamInfo;
 };

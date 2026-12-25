@@ -182,6 +182,36 @@ describe("generateVenue", () => {
     expect(() => generateVenue(cfg)).toThrow(/TINY/);
   });
 
+  it("leaves an entrance without seats and keeps numbers contiguous", () => {
+    const opening = { rowFrom: 1, rowTo: 2, width: 3 };
+    const v = generateVenue({ ...base, sections: [{ ...base.sections[0]!, opening }] });
+    const full = venue.sections[0]!;
+    const cut = v.sections[0]!;
+    expect(cut.rows[0]!.seatCount).toBe(full.rows[0]!.seatCount);
+    const removed = full.rows[1]!.seatCount - cut.rows[1]!.seatCount;
+    expect(removed).toBeGreaterThanOrEqual(6);
+    expect(removed).toBeLessThanOrEqual(8);
+    // The gap in the middle row is at least as wide as the opening, plus one seat pitch.
+    const row = cut.rows[1]!;
+    const p = v.seats.positions;
+    let widest = 0;
+    for (let i = row.seatStart + 1; i < row.seatStart + row.seatCount; i++) {
+      widest = Math.max(
+        widest,
+        Math.hypot(p[3 * i]! - p[3 * i - 3]!, p[3 * i + 2]! - p[3 * i - 1]!),
+      );
+      expect(v.seatIds[i]).toBe(`S1-R2-S${i - row.seatStart + 1}`);
+    }
+    expect(widest).toBeGreaterThanOrEqual(3.4);
+  });
+
+  it("rejects an opening that takes a whole row", () => {
+    const opening = { rowFrom: 0, rowTo: 1, width: 500 };
+    expect(() => generateVenue({ ...base, sections: [{ ...base.sections[0]!, opening }] })).toThrow(
+      /S1.*opening/,
+    );
+  });
+
   it("is deterministic", () => {
     const again = generateVenue(base);
     expect(again.seats.positions).toEqual(venue.seats.positions);

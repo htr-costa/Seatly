@@ -1,4 +1,5 @@
 import { z } from "zod";
+import { isMosaicText } from "./mosaic";
 import type { VenueConfig } from "./types";
 
 export class VenueConfigError extends Error {
@@ -21,12 +22,36 @@ const nonNegative = z.number().min(0);
 
 const tierSchema = z.object({
   id,
+  name: z.string().optional(),
   startOffset: nonNegative,
   rowCount: z.number().int().positive(),
   rowDepth: positive,
   rowRise: nonNegative,
   baseHeight: nonNegative,
   seatWidth: positive,
+});
+
+const rowSpan = z.object({ from: z.number().int().min(0), to: z.number().int().min(0) });
+
+const color = z.string().regex(/^#[0-9a-fA-F]{6}$/, "must be a #rrggbb color");
+
+const presentationSchema = z.object({
+  seatColors: z.record(z.string(), color),
+  mosaicColor: color,
+  mosaic: z
+    .object({
+      text: z.string().refine(isMosaicText, "must use only A-Z, 0-9 and spaces"),
+      tierId: id,
+      centerU: z.number().min(0).max(1),
+      rows: rowSpan.refine((r) => r.from < r.to, "rows.from must be less than rows.to"),
+      letterWidth: positive,
+      letterGap: nonNegative,
+      strokeWidth: positive,
+    })
+    .optional(),
+  ribbon: z.array(z.string().min(1)).min(1),
+  boards: z.array(z.object({ text: z.string().min(1), background: color, color })).min(1),
+  hospitality: z.object({ tierId: id, boxWidth: positive }).optional(),
 });
 
 const zoneSchema = z.object({
@@ -46,7 +71,17 @@ const sectionSchema = z
       from: z.number().min(0, "span.from must be >= 0 (sections cannot cross the origin)"),
       to: z.number().max(1, "span.to must be <= 1 (sections cannot cross the origin)"),
     }),
-    rowRange: z.object({ from: z.number().int().min(0), to: z.number().int().min(0) }).optional(),
+    rowRange: rowSpan.optional(),
+    label: z.string().min(1).optional(),
+    stand: z.string().min(1).optional(),
+    opening: z
+      .object({
+        rowFrom: z.number().int().min(0),
+        rowTo: z.number().int().min(0),
+        width: positive,
+      })
+      .refine((o) => o.rowFrom < o.rowTo, "opening.rowFrom must be less than opening.rowTo")
+      .optional(),
   })
   .superRefine((s, ctx) => {
     if (s.span.from > s.span.to) {
@@ -82,6 +117,7 @@ const configSchema = z
     tiers: z.array(tierSchema).min(1),
     zones: z.array(zoneSchema).min(1),
     sections: z.array(sectionSchema).min(1),
+    presentation: presentationSchema.optional(),
   })
   .superRefine((c, ctx) => {
     const maxRadius = Math.min(c.pitch.length, c.pitch.width) / 2;
@@ -118,7 +154,34 @@ function crossChecks(c: VenueConfig): string[] {
         `sections.${i}.rowRange: must be within 0..${tier.rowCount} (tier "${tier.id}" rowCount)`,
       );
     }
+    if (tier && s.opening && s.opening.rowTo > tier.rowCount) {
+      issues.push(
+        `sections.${i}.opening: must be within 0..${tier.rowCount} (tier "${tier.id}" rowCount)`,
+      );
+    }
   });
+
+  const look = c.presentation;
+  if (look) {
+    for (const tierId of Object.keys(look.seatColors)) {
+      if (!tiers.has(tierId)) {
+        issues.push(`presentation.seatColors: unknown tier "${tierId}"`);
+      }
+    }
+    if (look.hospitality && !tiers.has(look.hospitality.tierId)) {
+      issues.push(`presentation.hospitality.tierId: unknown tier "${look.hospitality.tierId}"`);
+    }
+    if (look.mosaic) {
+      const tier = tiers.get(look.mosaic.tierId);
+      if (!tier) {
+        issues.push(`presentation.mosaic.tierId: unknown tier "${look.mosaic.tierId}"`);
+      } else if (look.mosaic.rows.to > tier.rowCount) {
+        issues.push(
+          `presentation.mosaic.rows: must be within 0..${tier.rowCount} (tier "${tier.id}" rowCount)`,
+        );
+      }
+    }
+  }
 
   c.sections.forEach((a, i) => {
     c.sections.forEach((b, j) => {
