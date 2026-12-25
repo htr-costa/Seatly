@@ -3,12 +3,13 @@
  *
  * Section ids, numbered by increasing `u` (counter-clockwise from above, `u = 0`
  * at the midpoint of the east end):
- * - `L-` lower ring, `U-` upper ring, `A-` accessible area (lower ring only).
+ * - `L-` lower ring, `U-` upper ring. Accessible sections carry the `A-` marker after
+ *   the tier prefix (lower ring only), so their ids are `L-A-...`.
  * - Ends: `E1`/`E2` (east, `E1` is the north half, `E2` ends at `u = 1`) and
  *   `W1`/`W2` (west, `W1` is the north half).
  * - Laterals: `N1`..`N3` (north, east to west) and `S1`..`S3` (south, west to east).
  * - Corners: `NE`, `NW`, `SW`, `SE`.
- * - Accessible: `A-N1` and `A-N2` sit between the north sections, `A-S1` and `A-S2`
+ * - Accessible: `L-A-N1` and `L-A-N2` sit between the north sections, `L-A-S1` and `L-A-S2`
  *   between the south ones. Example: `L-N2` is lower, north, central (premium);
  *   `U-NE` is upper, north-east corner.
  *
@@ -99,7 +100,7 @@ function ringSections(
     kind: "regular" | "accessible" = "regular",
     rows?: { from: number; to: number },
   ): SectionConfig => ({
-    id: kind === "accessible" ? id : `${prefix}-${id}`,
+    id: `${prefix}-${id}`,
     name,
     tierId,
     kind,
