@@ -20,22 +20,25 @@ A stadium at night. The bowl is dark and quiet; warm floodlights pick out the pi
 | `--accent-floodlight-glow` | `#FFB347` | Light glow, highlights                |
 | `--seat-available`         | `#34D399` | Available seat                        |
 | `--seat-hover`             | `#A7F3D0` | Hovered available seat                |
-| `--seat-selected`          | `#FFC857` | Selected seat                         |
+| `--seat-selected`          | `#3B82F6` | Selected seat (blue)                  |
+| `--seat-accessible`        | `#A855F7` | Available accessible seat (purple)    |
+| `--seat-outline`           | `#E6F0FF` | Outline of selected seats             |
 | `--seat-unavailable`       | `#6B7280` | Sold or unavailable seat              |
 | `--danger`                 | `#F87171` | Errors, checkout conflict             |
 
-Text on `--bg-night` and `--surface-1` must reach at least 4.5:1 contrast (`--text-primary` and `--text-secondary` do). Every seat color reaches at least 3:1 against `--bg-night` and `--surface-1` (`--seat-unavailable` is 3.96:1 and 3.67:1).
+Text on `--bg-night` and `--surface-1` must reach at least 4.5:1 contrast (`--text-primary` and `--text-secondary` do). Every seat color reaches at least 3:1 against `--bg-night` and `--surface-1` Measured against `--bg-night` and `--surface-1`: `--seat-available` 9.95:1 and 9.22:1, `--seat-selected` 5.20:1 and 4.82:1, `--seat-accessible` 4.84:1 and 4.48:1, `--seat-outline` 16.65:1 and 15.43:1, `--seat-unavailable` 3.96:1 and 3.67:1.
 
 ## Seat states
 
 State is never conveyed by color alone, so the picker works for color-blind users:
 
-- Available: green fill, full brightness.
-- Hovered: lighter green plus a visible outline ring.
-- Selected: floodlight amber fill, outline ring and a marker above the seat; the seat details panel names it.
-- Unavailable: dim gray, no outline ring, and not interactive.
+- Unavailable: dim gray (`--seat-unavailable`), squatter than the others (height scaled to 0.6), no outline ring, and not interactive. It also applies to unavailable accessible seats.
+- Selected: blue fill (`--seat-selected`), scaled up 1.15x and wrapped in a near-white outline (`--seat-outline`, about 1.3x); the seat details panel names it.
+- Accessible (available): purple fill (`--seat-accessible`); the section label and the details panel also say it is accessible.
+- Available: green fill (`--seat-available`), full brightness.
+- Hovered: lighter green (`--seat-hover`) plus a visible outline ring.
 
-Green and amber are close in luminance (about 1.25:1), so they are never told apart by color or luminance alone. State is carried by the outline ring, the marker and the text label in the details panel.
+Precedence when states overlap: unavailable, then selected, then accessible, then available. Color is always paired with a second cue (scale, height, outline or text), never alone.
 
 ## Typography
 

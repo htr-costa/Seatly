@@ -6,7 +6,12 @@ import {
   type SeatPalette,
 } from "./seat-colors";
 
-const palette: SeatPalette = { available: [0.1, 0.2, 0.3], unavailable: [0.7, 0.8, 0.9] };
+const palette: SeatPalette = {
+  available: [0.1, 0.2, 0.3],
+  unavailable: [0.7, 0.8, 0.9],
+  selected: [0.4, 0.5, 0.6],
+  accessible: [0.15, 0.25, 0.35],
+};
 
 describe("buildSeatColors", () => {
   it("returns 3 floats per seat", () => {
@@ -40,6 +45,49 @@ describe("buildSeatColors", () => {
   });
 });
 
+describe("buildSeatColors states", () => {
+  const f = (c: number[]) => c.map(Math.fround);
+  it("unavailable accessible seat stays gray", () => {
+    const colors = buildSeatColors(new Uint8Array([0]), 1, palette, {
+      accessible: new Uint8Array([1]),
+    });
+    expect(Array.from(colors)).toEqual(f(palette.unavailable));
+  });
+  it("unavailable selected seat stays gray", () => {
+    const colors = buildSeatColors(new Uint8Array([0]), 1, palette, { selected: new Set([0]) });
+    expect(Array.from(colors)).toEqual(f(palette.unavailable));
+  });
+  it("selected beats accessible", () => {
+    const colors = buildSeatColors(new Uint8Array([1]), 1, palette, {
+      selected: new Set([0]),
+      accessible: new Uint8Array([1]),
+    });
+    expect(Array.from(colors)).toEqual(f(palette.selected));
+  });
+  it("available accessible is purple", () => {
+    const colors = buildSeatColors(new Uint8Array([1]), 1, palette, {
+      accessible: new Uint8Array([1]),
+    });
+    expect(Array.from(colors)).toEqual(f(palette.accessible));
+  });
+  it("selected available is blue", () => {
+    const colors = buildSeatColors(new Uint8Array([1, 1]), 2, palette, {
+      selected: new Set([1]),
+    });
+    expect(Array.from(colors.slice(0, 3))).toEqual(f(palette.available));
+    expect(Array.from(colors.slice(3, 6))).toEqual(f(palette.selected));
+  });
+  it("opts omitted keeps old behavior", () => {
+    const a = new Uint8Array([1, 0, 1]);
+    expect(buildSeatColors(a, 3, palette, {})).toEqual(buildSeatColors(a, 3, palette));
+  });
+  it("throws when accessible length does not match", () => {
+    expect(() =>
+      buildSeatColors(new Uint8Array(2), 2, palette, { accessible: new Uint8Array(3) }),
+    ).toThrowError(/accessible/);
+  });
+});
+
 describe("defaultSeatPalette", () => {
   const to255 = (c: [number, number, number]) => c.map((v) => Math.round(v * 255));
   it("converts #34D399 and #6B7280 exactly", () => {
@@ -49,6 +97,10 @@ describe("defaultSeatPalette", () => {
       expect(c).toBeGreaterThanOrEqual(0);
       expect(c).toBeLessThanOrEqual(1);
     }
+  });
+  it("converts selected #3B82F6 and accessible #A855F7 exactly", () => {
+    expect(to255(defaultSeatPalette.selected)).toEqual([0x3b, 0x82, 0xf6]);
+    expect(to255(defaultSeatPalette.accessible)).toEqual([0xa8, 0x55, 0xf7]);
   });
 });
 
