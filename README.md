@@ -18,7 +18,7 @@ There is no real sales backend: payments, accounts and inventory are all simulat
 
 ## Status
 
-Works today: the full picking journey in Aurora Park, a fictional stadium with 41,800 seats in three rings. The home page of the demo shop opens the stadium at night; hovering a section lights its free seats and shows its price, a click flies to it, a click on a seat flies into its view, and the way back keeps the selection. Mouse, touch and keyboard all do the whole journey, and a list replaces the scene when WebGL is missing. The buy button hands the selection to the host page, which shows a simple confirmation.
+Works today: the full picking journey in Aurora Park, a fictional stadium with 41,960 seats in three rings. The home page of the demo shop opens the stadium at night; hovering a section lights its free seats and shows its price, a click flies to it, a click on a seat flies into its view, and the way back keeps the selection. Mouse, touch and keyboard all do the whole journey, and a list replaces the scene when WebGL is missing. The buy button hands the selection to the host page, which shows a simple confirmation.
 
 Pending: the basketball arena, the shop pages, a mock API and the checkout. The target of 60 fps on integrated GPUs is designed for but not yet measured on such a machine; see [Performance](#performance).
 

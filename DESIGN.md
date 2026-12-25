@@ -40,7 +40,7 @@ In the overview, chairs wear the colors of the stadium; availability appears onl
 | Accessible, free    | `--seat-accessible`                   | The section name and the tag say "Accessible"                           |
 | Taken, in focus     | The chair's own color, darkened       | Folded down to 70% of its height; the tag says so; no action            |
 | Selected            | `--seat-selected`                     | 12% larger inside a near-white shell; a chip with section, row and seat |
-| Hovered             | Keeps its color                       | Floating tag above it, pointer cursor, live region text                 |
+| Hovered             | Keeps its color                       | Floating tag above it, pointer cursor, spoken from keys                 |
 | Outside the section | Stadium color, ivory in the name rows | The rest of the picture stays readable as a building                    |
 
 Precedence: taken, then selected, then accessible, then free.
@@ -60,7 +60,7 @@ Display: Barlow Condensed (600 and 700, uppercase, slightly tracked) for the ven
 
 ## Spacing and shape
 
-Spacing uses a 4px base: `4, 8, 12, 16, 24, 32, 48, 64` (`--space-1` to `--space-8`). Radii: 6px for controls, 12px for panels, 999px for pills. Panels are translucent dark glass over the scene, with a 1px `--border`.
+Spacing uses a 4px base: `4, 8, 12, 16, 24, 32, 48, 64` (`--space-1` to `--space-8`). Radii: 3px for the buy button, 6px for other controls, 12px for panels, 999px for pills. Panels are translucent dark glass over the scene, with a 1px `--border`.
 
 ## HUD
 

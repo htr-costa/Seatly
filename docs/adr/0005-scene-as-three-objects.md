@@ -6,7 +6,7 @@ Accepted. Replaces the parts of ADR 0001 and ADR 0004 about drei, `@react-three/
 
 ## Context
 
-The stadium has 41,800 seats in three rings, a roof, a facade, a lit plaza and a city. It must look like a night broadcast, run on integrated GPUs and phones, and stop costing anything while nothing moves. The first version described the scene as React components with standard materials and four spot lights. That made every seat pay for physically based lighting on every pixel, tied animation to React renders and spread the frame loop over many `useFrame` hooks.
+The stadium has 41,960 seats in three rings, a roof, a facade, a lit plaza and a city. It must look like a night broadcast, run on integrated GPUs and phones, and stop costing anything while nothing moves. The first version described the scene as React components with standard materials and four spot lights. That made every seat pay for physically based lighting on every pixel, tied animation to React renders and spread the frame loop over many `useFrame` hooks.
 
 ## Decision
 
@@ -23,6 +23,7 @@ The stadium has 41,800 seats in three rings, a roof, a facade, a lit plaza and a
 
 - A frame costs roughly a third of the GPU time it did with standard materials, with twice the seats (1920x1080, `apps/demo-shop/tools/perf.mjs`). It takes more draw calls, because each section is its own instanced mesh and can be culled.
 - Changing the light means editing one GLSL function. There is no inspector for it, so `tools/capture.mjs` renders fixed poses to compare.
-- The seat count is above the 10,000 to 20,000 assumed in ADR 0001: the upper ring needs its 25 rows for the name to be readable.
+- The seat count is above the 10,000 to 20,000 assumed in ADR 0001: the upper ring needs its 26 rows for the name to be readable.
 - Values computed per instance and hashed in a fragment shader must be rounded first: interpolation noise breaks them into fragments.
+- Known limits: a basketball venue gets its stands, but still a floor of grass without markings, and the roof lamps, facade bands and scoreboards have the proportions of a stadium. An arena needs its own floor and its own numbers in `getBowlShape`.
 - Rejected alternatives: baked light maps (large downloads, one per venue), dynamic shadows (cost, and little to see at night), modeled assets (against ADR 0002).
