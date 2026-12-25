@@ -195,7 +195,7 @@ test.describe("without WebGL", () => {
 
     for (let i = 1; i < 9; i++) await seats.nth(i).click();
     await expect(count(page)).toHaveText("8");
-    await expect(page.getByRole("status")).toContainText("You can select up to 8 seats.");
+    await expect(picker(page).getByRole("status")).toContainText("You can select up to 8 seats.");
 
     // Back keeps the selection and returns to the section it came from; Continue reports it.
     await page.getByRole("button", { name: "All sections" }).first().click();
