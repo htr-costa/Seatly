@@ -27,6 +27,11 @@ describe("getQualitySettings", () => {
     expect(getQualitySettings("low", 2, 3840, 2160).dpr).toBeGreaterThanOrEqual(0.5);
   });
 
+  it("takes fewer samples per pixel on dense screens, where pixels are already small", () => {
+    expect(getQualitySettings("high", 1, 1920, 1080).samples).toBe(4);
+    expect(getQualitySettings("high", 2, 1440, 900).samples).toBe(2);
+  });
+
   it("makes each preset cheaper in every dimension that costs time", () => {
     const [low, medium, high] = (["low", "medium", "high"] as const).map((p) =>
       getQualitySettings(p, 2, 1920, 1080),
@@ -36,7 +41,7 @@ describe("getQualitySettings", () => {
       [medium!, high!],
     ] as const) {
       expect(a.dpr).toBeLessThan(b.dpr);
-      expect(a.samples).toBeLessThan(b.samples);
+      expect(a.dpr ** 2 * a.samples).toBeLessThan(b.dpr ** 2 * b.samples);
       expect(a.midDistance).toBeLessThan(b.midDistance);
       expect(a.nearCount).toBeLessThan(b.nearCount);
       expect(a.bloomLevels).toBeLessThan(b.bloomLevels);
@@ -74,6 +79,19 @@ describe("AutoQuality", () => {
 
   it("drops to low on a slow machine and stays", () => {
     expect(run({ low: 18, medium: 30, high: 60 }, "medium")).toEqual(["medium", "low"]);
+  });
+
+  it("rescues a device that only manages a few frames per second within seconds", () => {
+    for (const frame of [100, 400, 900]) {
+      const auto = new AutoQuality("medium");
+      let elapsed = 0;
+      while (auto.preset === "medium" && elapsed < 60_000) {
+        auto.sample(frame);
+        elapsed += frame;
+      }
+      expect(auto.preset).toBe("low");
+      expect(elapsed).toBeLessThanOrEqual(Math.max(2500, 12 * frame));
+    }
   });
 
   it("tries a level once, steps back and never swings", () => {
