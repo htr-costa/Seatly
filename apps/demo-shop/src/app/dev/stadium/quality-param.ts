@@ -1,7 +1,6 @@
-import type { QualityPreset } from "@seatly/seat-picker";
+import type { QualityOption } from "@seatly/seat-picker";
 
-/** Missing means `high`; any unknown value falls back to `medium`. */
-export function parseQuality(value: string | null): QualityPreset {
-  if (value === null) return "high";
-  return value === "high" || value === "medium" || value === "low" ? value : "medium";
+/** A preset by name; missing or unknown values let the picker choose. */
+export function parseQuality(value: string | null): QualityOption {
+  return value === "high" || value === "medium" || value === "low" ? value : "auto";
 }
