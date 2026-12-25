@@ -92,7 +92,11 @@ DOM over the canvas. Sizes follow the picker's own width and height through cont
 - Light is a function of position (ADR 0005): white floodlights, cool air, and a thin coral horizon behind the last row and along the rim. The rows closest to the eye fall into shade, so they frame the view.
 - From above: rows close up into bands, so the sun reads as a disc. Corners and the rim are darker than the straight sides.
 - The sun has an edge; the colors around it do not. They mix chair by chair, and the ring below shows its reflection in broken streaks.
-- Outside: fins along the facade carry a wave of coral light, slate paving runs around the building in courses, and there is a harbor on the sun's side. Every reflection in the water belongs to a lamp on one of the banks and points at the viewer; nothing outside may be tied to the screen, or it slides when the camera turns.
+- Outside: fins along the facade carry a wave of coral light, and slate paving runs around the building in courses. Striped food stalls stand beside the twelve ways onto the square, and fans walk past them to the gates.
+- The city is a real one (ADR 0009): streets, blocks with gardens, parks, courts, a church on its square, and a harbor on the sun's side with a bridge, marinas, a ferry and a wheel that repeats the sun in lights. A street never touches a house. Cars stop at traffic lights and wait behind the zebra crossing.
+- The light of the city is warm and low: apricot lamps in the streets, small windows, a trace of the facade on whatever faces it. No building close to the stadium is taller than 28 m: nothing hides it, and nothing outshines it.
+- Every reflection in the water belongs to a lamp on one of the banks and points at the viewer. Nothing outside may be tied to the screen, or it slides when the camera turns. Details thinner than a pixel fade into their average instead of flickering.
+- The city lives for 20 seconds after an interaction and then comes to rest. With `prefers-reduced-motion` it stands still.
 - Inside: haze thickens with distance and height, under a deep blue sky.
 - The roof is visible only from below; it never hides the stands in the overview.
 - Boxes between the rings are lounges with guests in them, warm against the blue.

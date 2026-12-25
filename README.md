@@ -2,7 +2,7 @@
 
 A 3D seat picker for ticket shops. Buyers fly through the stadium, pick a seat and see the view from it before they pay.
 
-![Aurora Park at night, seen from above, with a sunrise drawn by the colors of its seats](docs/images/overview.jpg)
+![Aurora Park at night, seen from above in its city by the harbor, with a sunrise drawn by the colors of its seats](docs/images/overview.jpg)
 
 Most ticket sites sell seats on a flat map. You choose a colored dot, pay, and find out on match day what you can see from there. Seatly puts the view first: every seat in the stadium has a real position, and you can sit in any free one before deciding.
 
@@ -29,11 +29,14 @@ It works the same way on a phone:
 ## Features
 
 - **A full stadium.** Aurora Park has 41,960 seats in three tiers, all generated from a config file. So is the sunrise in its stands: each chair gets its own color.
+- **A living city.** Around it are about a thousand buildings, parks and a harbor. Cars stop at traffic lights, a ferry crosses the water and fans walk to the gates.
 - **Mouse, touch and keyboard.** Each of them can do the whole journey.
 - **A list when 3D is not available.** Without WebGL, buyers choose from a plain list of sections and seats.
 - **Reduced motion.** Camera flights become simple cuts when the system asks for less movement.
 - **Quality that adapts.** The picker starts with a guess about the device and adjusts to how fast it really draws.
-- **Quiet when idle.** When nothing moves, nothing is drawn, which saves battery.
+- **Quiet when idle.** The city comes to rest shortly after you do. When nothing moves, nothing is drawn, which saves battery.
+
+![The stadium in its city by the harbor, with a bridge, a ferry, marinas and a Ferris wheel](docs/images/city.jpg)
 
 ## Getting started
 
@@ -95,9 +98,9 @@ Median time per frame at 1920x1080, on an RTX 5070 with a production build:
 
 | Quality | Overview (GPU) | Section (GPU) | Seat view (GPU) | CPU        | Textures     |
 | ------- | -------------- | ------------- | --------------- | ---------- | ------------ |
-| Low     | 0.46 ms        | 0.22 ms       | 0.37 ms         | 0.3–0.5 ms | 4.2 MB       |
-| Medium  | 0.72 ms        | 0.38 ms       | 0.49 ms         | 0.4–0.7 ms | up to 118 MB |
-| High    | 0.60 ms        | 0.47 ms       | 0.62 ms         | 0.4–0.6 ms | up to 165 MB |
+| Low     | 0.50 ms        | 0.24 ms       | 0.36 ms         | 0.2–0.5 ms | 4.2 MB       |
+| Medium  | 0.58 ms        | 0.34 ms       | 0.42 ms         | 0.3–0.6 ms | up to 118 MB |
+| High    | 0.59 ms        | 0.41 ms       | 0.53 ms         | 0.4–0.6 ms | up to 165 MB |
 
 That is a fast card with other programs open, so read these numbers as an order of magnitude: they move by a tenth or two between runs. The goal is 60 fps on a laptop with integrated graphics, and that has not been measured yet. On a Galaxy S22 Ultra it felt smooth in a hands-on try, without a frame counter.
 
@@ -111,7 +114,7 @@ The scripts behind the images and the numbers are in [`apps/demo-shop/tools`](ap
 | [`packages/seat-picker`](packages/seat-picker) | The React component: scene, camera, picking, interface and list |
 | [`apps/demo-shop`](apps/demo-shop)             | A Next.js page that hosts the picker                            |
 
-It is written in TypeScript with React, three.js and React Three Fiber. A venue is only data, and the renderer knows nothing about any particular stadium. The reasons behind this and other choices are in the [decision records](docs/adr); good places to start are [how the scene is built](docs/adr/0005-scene-as-three-objects.md) and [when it draws](docs/adr/0007-quality-and-demand-drawing.md).
+It is written in TypeScript with React, three.js and React Three Fiber. A venue is only data, and the renderer knows nothing about any particular stadium. The reasons behind this and other choices are in the [decision records](docs/adr); good places to start are [how the scene is built](docs/adr/0005-scene-as-three-objects.md), [when it draws](docs/adr/0007-quality-and-demand-drawing.md) and [how a city fits in ten draw calls](docs/adr/0009-city-from-one-plan.md).
 
 ## Tests
 
