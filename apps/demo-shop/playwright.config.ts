@@ -10,7 +10,7 @@ export default defineConfig({
   timeout: 120_000,
   reporter: "list",
   fullyParallel: true,
-  workers: software ? 1 : 4,
+  workers: software ? 1 : 6,
   use: {
     baseURL: `http://localhost:${PORT}`,
     ...devices["Desktop Chrome"],

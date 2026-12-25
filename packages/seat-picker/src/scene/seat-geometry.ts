@@ -110,8 +110,7 @@ function shell(
 export function buildSeatGeometry(detail: SeatDetail): BufferGeometry {
   const b = new MeshBuilder();
   if (detail === "far") {
-    // As wide as the seat pitch: a row reads as one band instead of shimmering dots.
-    const w = 0.25;
+    const w = 0.23;
     const quad = (z0: number, y0: number, z1: number, y1: number, nz: number, ny: number) => {
       const i = b.vertex(-w, y0, z0, 0, ny, nz, -1, y0);
       const j = b.vertex(w, y0, z0, 0, ny, nz, 1, y0);

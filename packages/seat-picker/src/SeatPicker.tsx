@@ -278,6 +278,12 @@ function Picker3D(props: InnerProps & { quality: QualityOption; onFailed: () => 
     latest.current.onReady?.(handle);
   }, [handle]);
 
+  /** Runs a footer action; its button may vanish, so the focus returns to the picker. */
+  const act = (action: () => void) => () => {
+    action();
+    rootRef.current?.focus({ preventScroll: true });
+  };
+
   const detailSeat = input === "touch" && view.kind === "section" ? hoveredSeat : null;
   const placeInput = {
     venue,
@@ -365,16 +371,19 @@ function Picker3D(props: InnerProps & { quality: QualityOption; onFailed: () => 
         seatDetails={detailSeat !== null}
         action={action}
         selected={selected}
-        hint={<Hint view={view} touch={input === "touch"} empty={selected.length === 0} />}
-        onSeeView={canSeeView ? () => dive(detailSeat) : null}
-        onBack={() => store.back()}
-        onRemove={(i) => store.toggleSeat(i)}
+        hint={<Hint view={view} empty={selected.length === 0} />}
+        onSeeView={canSeeView ? act(() => dive(detailSeat)) : null}
+        onBack={act(() => store.back())}
+        onRemove={(i) => act(() => store.toggleSeat(i))()}
         onOpenList={view.kind === "seat" || listOpen ? null : () => setListOpen(true)}
         onAction={() => {
+          // Buying keeps the focus on its button, where a dialog of the shop returns it.
           if (action?.kind === "buy") props.onContinue?.(toPickedSeats(venue, selected));
           else if (action?.kind === "select" && view.kind === "seat") {
             store.toggleSeat(view.seatIndex);
-          } else if (action?.kind === "enter" && lastSection !== null) enterSection(lastSection);
+          } else if (action?.kind === "enter" && lastSection !== null) {
+            act(() => enterSection(lastSection))();
+          }
         }}
       />
       <Notice text={notice === "limit" ? limitNotice : null} onDismiss={dismissNotice} />

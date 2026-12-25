@@ -1,0 +1,203 @@
+import { expect, test, type Page } from "@playwright/test";
+import {
+  count,
+  open,
+  openSection,
+  picker,
+  seatPoint,
+  seatsOf,
+  sectionPoint,
+  settled,
+  watchErrors,
+} from "./helpers";
+
+for (const quality of ["low", "medium", "high", "auto"]) {
+  test(`the ${quality} preset draws every view without errors`, async ({ page }) => {
+    const errors = watchErrors(page);
+    await open(page, `/dev/stadium?quality=${quality}&debug=1`);
+    await openSection(page, "311");
+    await page.evaluate(() => window.__seatly!.showSeat("311-R25-S8"));
+    await expect(picker(page)).toHaveAttribute("data-view", "seat");
+    await settled(page);
+    await page.evaluate(() => window.__seatly!.showOverview());
+    await settled(page);
+    expect(errors).toEqual([]);
+  });
+}
+
+/** Counts draw calls from now on. */
+async function countDraws(page: Page): Promise<() => Promise<number>> {
+  await page.addInitScript(() => {
+    const w = window as unknown as { draws: number };
+    w.draws = 0;
+    const proto = WebGL2RenderingContext.prototype;
+    for (const name of ["drawElements", "drawElementsInstanced", "drawArrays"] as const) {
+      const original = proto[name] as (...a: unknown[]) => void;
+      (proto as unknown as Record<string, unknown>)[name] = function (...a: unknown[]) {
+        w.draws++;
+        return original.apply(this, a);
+      };
+    }
+  });
+  return () => page.evaluate(() => (window as unknown as { draws: number }).draws);
+}
+
+test("an idle scene stops drawing, the ribbon text included", async ({ page }) => {
+  const draws = await countDraws(page);
+  await open(page);
+  await page.waitForTimeout(600);
+  const overview = await draws();
+  expect(overview).toBeGreaterThan(0);
+  await page.waitForTimeout(1000);
+  expect(await draws()).toBe(overview);
+
+  await openSection(page, "311");
+  const moving = await draws();
+  await page.waitForTimeout(500);
+  // The ribbon runs for a few seconds after the last input, then eases to a stop.
+  expect(await draws()).toBeGreaterThan(moving);
+  await page.evaluate(() => window.__seatly!.setTimeScale(4));
+  await page.waitForTimeout(3000);
+  const rested = await draws();
+  await page.waitForTimeout(1000);
+  expect(await draws()).toBe(rested);
+});
+
+test.describe("reduced motion", () => {
+  test.use({ contextOptions: { reducedMotion: "reduce" } });
+
+  test("cuts between views instead of flying", async ({ page }) => {
+    await open(page);
+    const at = await sectionPoint(page, "311");
+    await page.mouse.click(at.x, at.y);
+    await expect(picker(page)).toHaveAttribute("data-section", "311");
+    const pose = () => page.evaluate(() => window.__seatly!.getPose()!.position.join());
+    const first = await pose();
+    await page.waitForTimeout(400);
+    expect(await pose()).toBe(first);
+    const [seat] = seatsOf("311", true, 1);
+    const s = await seatPoint(page, seat!);
+    await page.mouse.click(s.x, s.y);
+    await expect(picker(page)).toHaveAttribute("data-seat", seat!);
+  });
+});
+
+test.describe("without WebGL", () => {
+  test.beforeEach(async ({ page }) => {
+    await page.addInitScript(() => {
+      const original = HTMLCanvasElement.prototype.getContext;
+      HTMLCanvasElement.prototype.getContext = function (
+        this: HTMLCanvasElement,
+        kind: string,
+        ...rest: unknown[]
+      ) {
+        if (/webgl/.test(kind)) return null;
+        return (original as (...a: unknown[]) => unknown).call(this, kind, ...rest) as never;
+      } as typeof HTMLCanvasElement.prototype.getContext;
+    });
+  });
+
+  test("a list offers the same choices", async ({ page }) => {
+    await page.goto("/dev/stadium");
+    await expect(page.getByText("3D view unavailable. Pick seats from the list.")).toBeVisible();
+    await expect(page.locator("canvas")).toHaveCount(0);
+    const sections = page.locator("[data-fallback='list'] li button");
+    expect(await sections.count()).toBeGreaterThan(5);
+    await expect(sections.first()).toContainText(/\$\d+ · (\d+ free|sold out)/);
+
+    await sections.first().click();
+    await expect(page.locator("[data-view='section']")).toBeVisible();
+    const seats = page.locator("[data-fallback='list'] button[aria-pressed]:not([disabled])");
+    await seats.nth(0).click();
+    await expect(seats.nth(0)).toHaveAttribute("aria-pressed", "true");
+    await expect(count(page)).toHaveText("1");
+    await expect(page.getByText(/^1 seat · \$\d+$/)).toBeVisible();
+
+    for (let i = 1; i < 9; i++) await seats.nth(i).click();
+    await expect(count(page)).toHaveText("8");
+    await expect(page.getByRole("status")).toContainText("You can select up to 8 seats.");
+
+    // Back keeps the selection; Continue reports it.
+    await page.getByRole("button", { name: "All sections" }).first().click();
+    await expect(page.locator("[data-view='overview']")).toBeVisible();
+    await page.getByRole("button", { name: "Continue" }).click();
+    await expect(page.getByTestId("continued-seats")).not.toHaveText("none");
+  });
+});
+
+test("a WebGL context that is lost for good falls back to the list with the selection", async ({
+  page,
+}) => {
+  await open(page);
+  await openSection(page, "311");
+  const [seat] = seatsOf("311", true, 1);
+  const at = await seatPoint(page, seat!);
+  await page.mouse.click(at.x, at.y);
+  await expect(count(page)).toHaveText("1");
+  await page.evaluate(() => {
+    const gl = document.querySelector("canvas")!.getContext("webgl2")!;
+    gl.getExtension("WEBGL_lose_context")!.loseContext();
+  });
+  await expect(page.locator("[data-fallback='list']")).toBeVisible({ timeout: 15_000 });
+  await expect(count(page)).toHaveText("1");
+  await expect(page.getByText(/^1 seat · \$60$/)).toBeVisible();
+});
+
+test.describe("phone", () => {
+  test.use({ hasTouch: true, isMobile: true, viewport: { width: 390, height: 844 } });
+
+  test("tap a section, tap a seat, see its view and go back", async ({ page }) => {
+    await open(page);
+    const section = await sectionPoint(page, "311");
+    await page.touchscreen.tap(section.x, section.y);
+    await expect(picker(page)).toHaveAttribute("data-section", "311");
+    await settled(page);
+    await expect(page.getByRole("tooltip")).toHaveCount(0);
+
+    const [seat] = seatsOf("311", true, 1);
+    const at = await seatPoint(page, seat!);
+    // A finger is not a cursor: a few pixels off still hit.
+    await page.touchscreen.tap(at.x + 2, at.y + 2);
+    await expect(count(page)).toHaveText("1");
+    const details = page.getByRole("group", { name: /Seat details/ });
+    await expect(details).toContainText(/Row \d+ · Seat \d+/);
+    await expect(details).toContainText("Selected");
+
+    // A tap that misses the seats must not close the section.
+    await page.touchscreen.tap(195, 130);
+    await expect(picker(page)).toHaveAttribute("data-view", "section");
+
+    await page.touchscreen.tap(at.x, at.y);
+    await expect(count(page)).toHaveText("0");
+    await page.touchscreen.tap(at.x, at.y);
+    await page.getByRole("button", { name: "See the view" }).tap();
+    await expect(picker(page)).toHaveAttribute("data-seat", seat!);
+    await expect(page.getByTestId("viewed-seat")).toHaveText(seat!);
+    await settled(page);
+    await page.getByRole("button", { name: "Section 311", exact: true }).tap();
+    await settled(page);
+    await page.getByRole("button", { name: "All sections" }).tap();
+    await expect(picker(page)).toHaveAttribute("data-view", "overview");
+    await expect(count(page)).toHaveText("1");
+  });
+
+  test("everything fits and is large enough to touch", async ({ page }) => {
+    await open(page, "/?debug=1");
+    for (const step of ["overview", "section", "seat"] as const) {
+      if (step === "section") await openSection(page, "311");
+      if (step === "seat") {
+        await page.evaluate(() => window.__seatly!.showSeat("311-R25-S8"));
+        await settled(page);
+      }
+      expect(await page.evaluate(() => document.documentElement.scrollWidth)).toBe(390);
+      for (const b of await page.locator(".seatly button:visible").all()) {
+        const box = (await b.boundingBox())!;
+        const name = `${step}: ${await b.textContent()}`;
+        expect(box.height, name).toBeGreaterThanOrEqual(44);
+        expect(box.width, name).toBeGreaterThanOrEqual(44);
+        expect(box.x, name).toBeGreaterThanOrEqual(0);
+        expect(box.x + box.width, name).toBeLessThanOrEqual(390);
+      }
+    }
+  });
+});

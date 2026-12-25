@@ -195,7 +195,7 @@ void main() {
   // Never smaller than a few pixels, so distant lamps do not flicker.
   float size = max(aLamp.w, -view.z * 0.006);
   vQuad = position.xy;
-  vPower = aPower * uRoof * mix(0.3, 1.0, smoothstep(35.0, 100.0, -view.z));
+  vPower = aPower * uRoof * mix(0.7, 1.0, uGlow) * mix(0.3, 1.0, smoothstep(35.0, 100.0, -view.z));
   view.xy += position.xy * size;
   gl_Position = projectionMatrix * view;
 }
@@ -206,7 +206,7 @@ varying float vPower;
 void main() {
   float d = length(vQuad);
   float core = smoothstep(0.13, 0.06, d) * 7.0;
-  float halo = pow(max(0.0, 1.0 - d), 3.0) * 0.55;
+  float halo = pow(max(0.0, 1.0 - d), 3.0) * 0.95;
   vec3 color = mix(vec3(1.0, 0.62, 0.36), vec3(1.0, 0.90, 0.76), smoothstep(0.30, 0.0, d));
   gl_FragColor = vec4(color * (core + halo) * vPower, 1.0);
   #include <tonemapping_fragment>
@@ -238,11 +238,11 @@ function glowCurtain(part: Part, shape: BowlShape, shared: SharedUniforms): void
       haze: false,
       fragment: /* glsl */ `
   float y = (vUv.y - ${reach.toFixed(1)}) / ${reach.toFixed(1)};
-  float band = exp(-y * y * 26.0) * 0.85 + exp(-y * y * 5.0) * 0.34;
+  float band = exp(-y * y * 30.0) * 1.7 + exp(-y * y * 5.0) * 0.42;
   band *= smoothstep(1.0, 0.75, abs(y));
   float far = smoothstep(62.0, 125.0, distance(vWorld, uEye));
   float ripple = 0.86 + 0.14 * sin(vUv.x * 0.55);
-  color = vec3(1.0, 0.80, 0.66) * band * ripple * far * uRoof * 1.15;`,
+  color = vec3(1.0, 0.80, 0.66) * band * ripple * far * uRoof * uGlow;`,
       params: { transparent: true, depthWrite: false, blending: AdditiveBlending },
     }),
     4,

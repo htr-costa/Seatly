@@ -122,7 +122,7 @@ void main() {
   // Shape cues besides color: taken seats sit lower, chosen ones stand out.
   local.y *= mix(1.0, 0.7, focus * (1.0 - isFree));
   // From above, rows close up into bands of color, so the name reads as letters and not as stripes.
-  local.xz *= mix(vec2(1.06, 1.45), vec2(1.0), uInside);
+  local.xz *= mix(vec2(1.13, 1.45), vec2(1.0), uInside);
   local *= (1.0 + 0.12 * chosen) * (1.0 - hidden);
   vec3 world = turn(local) + aSeat.xyz;
   vec3 n = turn(normal);
@@ -165,6 +165,10 @@ void main() {
 class Highlight {
   readonly slots = [new Vector2(-1, 0), new Vector2(-1, 0)];
   private target = -1;
+
+  get section(): number {
+    return this.target;
+  }
 
   set(section: number): void {
     if (section === this.target) return;
@@ -343,11 +347,13 @@ export class SeatField {
 
   /** Picks the detail of each section; returns whether a highlight is still fading. */
   update(eye: Vector3, dt: number): boolean {
+    // The open section always shows real chairs, whatever the preset.
+    const focused = this.chunks[this.focus.section];
     for (const c of this.chunks) {
       const d = Math.max(0, eye.distanceTo(c.center) - c.radius);
       // Different thresholds in and out, so a chunk at the limit does not flicker.
       const limit = this.detail.midDistance * (c.mesh.geometry === c.mid ? 1.08 : 1);
-      c.mesh.geometry = d < limit ? c.mid : c.far;
+      c.mesh.geometry = d < limit || c === focused ? c.mid : c.far;
     }
     const a = this.hover.update(dt);
     const b = this.focus.update(dt);

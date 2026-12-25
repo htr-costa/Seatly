@@ -97,7 +97,7 @@ async function idleFrames(page) {
 
 async function enterSection(page) {
   if (await page.evaluate(() => Boolean(window.__seatly))) {
-    await page.evaluate(() => window.__seatly.enterSection("304"));
+    await page.evaluate(() => window.__seatly.showSection("311"));
   } else {
     for (const fy of [0.3, 0.26, 0.34, 0.22, 0.4]) {
       await page.mouse.move(width / 2, height * fy, { steps: 3 });
@@ -133,7 +133,7 @@ for (const preset of presets) {
   await enterSection(page);
   row.section = await sample(page);
   if (await page.evaluate(() => Boolean(window.__seatly))) {
-    await page.evaluate(() => window.__seatly.enterSeat("304-R12-S8"));
+    await page.evaluate(() => window.__seatly.showSeat("311-R25-S8"));
     await page.locator("[data-view='seat']").waitFor();
     await page.waitForTimeout(3000);
     row.seat = await sample(page);

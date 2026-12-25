@@ -12,6 +12,8 @@ export type SharedUniforms = {
   uInside: { value: number };
   /** 1 while roof lamps and trusses are visible (camera below the roof). */
   uRoof: { value: number };
+  /** Strength of additive glows: lower when each one is tone mapped before it is added. */
+  uGlow: { value: number };
   /** LED ribbon scroll, meters. */
   uTicker: { value: number };
   /** Half length, half width, corner radius of the pitch outline. */
@@ -26,6 +28,7 @@ export function createSharedUniforms(shape: BowlShape): SharedUniforms {
   return {
     uInside: { value: 0 },
     uRoof: { value: 0 },
+    uGlow: { value: 1 },
     uTicker: { value: 0 },
     uBowl: {
       value: new Vector4(shape.halfLength, shape.halfWidth, shape.cornerRadius, 0),
@@ -47,6 +50,7 @@ export const vec2 = (x = 0, y = 0) => new Vector2(x, y);
 export const COMMON = /* glsl */ `
 uniform float uInside;
 uniform float uRoof;
+uniform float uGlow;
 uniform float uTicker;
 uniform vec4 uBowl;
 uniform vec4 uRoofShape;

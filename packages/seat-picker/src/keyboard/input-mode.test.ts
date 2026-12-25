@@ -23,6 +23,9 @@ describe("touch input mode", () => {
     expect(nextInputMode("touch", "pointerdown")).toBe("pointer");
     expect(nextInputMode("touch", "key")).toBe("keyboard");
   });
+  it("stays in touch when the tapped control disappears and the focus goes nowhere", () => {
+    expect(nextInputMode("touch", "blur")).toBe("touch");
+  });
   it("pins the tapped seat", () => {
     expect(pointerOwnsHover("touch")).toBe(false);
   });

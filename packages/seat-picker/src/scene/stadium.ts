@@ -15,6 +15,9 @@ const TICKER_SPEED = 2.4;
 export const TICKER_RUN = 6;
 const TICKER_STOP = 1.5;
 
+/** Glow strength without the composer, where sums of bright layers would clip to white. */
+const DIRECT_GLOW = 0.3;
+
 const smoothstep = (a: number, b: number, x: number) => {
   const t = clamp((x - a) / (b - a), 0, 1);
   return t * t * (3 - 2 * t);
@@ -49,8 +52,9 @@ export class Stadium {
     this.group.add(this.seats.group);
   }
 
-  setDetail(detail: SeatDetailSettings): void {
+  setDetail(detail: SeatDetailSettings & { effects: boolean }): void {
     this.seats.setDetail(detail);
+    this.shared.uGlow.value = detail.effects ? 1 : DIRECT_GLOW;
   }
 
   /** Any input keeps the ribbon text running for a few more seconds. */

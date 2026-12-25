@@ -125,6 +125,11 @@ export function StadiumHost(props: StadiumHostProps) {
     const pointed = section !== null || hit?.kind === "seat";
     gl.domElement.style.cursor = pointed ? "pointer" : "grab";
   };
+  /** From now until the camera rests, `data-settled` is false. */
+  const unsettle = () => {
+    const root = latest.current.rootRef.current;
+    if (root) root.dataset.settled = "false";
+  };
   /** Hover follows the picture when the camera, not the mouse, moved. */
   const pickAtRest = () => {
     const p = pointer.current;
@@ -153,6 +158,7 @@ export function StadiumHost(props: StadiumHostProps) {
         if (s.view !== last) {
           const animate = !latest.current.reducedMotion;
           director.setView(s.view, animate);
+          unsettle();
           last = s.view;
           stadium.seats.setFocus(s.view.kind === "section" ? s.view.sectionIndex : null);
           if (s.view.kind === "seat") stadium.seats.setViewer(s.view.seatIndex);
@@ -249,12 +255,14 @@ export function StadiumHost(props: StadiumHostProps) {
       },
       onDrag(dx, dy) {
         sceneRef.current?.director.drag(dx, dy, sizeRef.current.height);
+        unsettle();
         if (pointerOwnsHover(latest.current.inputRef.current)) applyHover(null);
         el.style.cursor = "grabbing";
         wake();
       },
       onZoom(factor) {
         sceneRef.current?.director.zoom(factor);
+        unsettle();
         wake();
       },
       onTap(x, y, type, shift) {
@@ -267,10 +275,12 @@ export function StadiumHost(props: StadiumHostProps) {
     props.controlsRef.current = {
       look(yaw, pitch) {
         sceneRef.current?.director.look(yaw, pitch);
+        unsettle();
         wake();
       },
       zoom(factor) {
         sceneRef.current?.director.zoom(factor);
+        unsettle();
         wake();
       },
       setTimeScale(scale) {

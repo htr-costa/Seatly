@@ -5,8 +5,9 @@ export type InputEvent = "key" | "pointermove" | "pointerdown" | "touchdown" | "
  * Last input wins: keys switch to keyboard, a touch press to touch (no hover: the tapped
  * seat stays pinned), mouse activity and focus loss back to pointer.
  */
-export function nextInputMode(_mode: InputMode, event: InputEvent): InputMode {
+export function nextInputMode(mode: InputMode, event: InputEvent): InputMode {
   if (event === "key") return "keyboard";
+  if (event === "blur" && mode === "touch") return mode;
   return event === "touchdown" ? "touch" : "pointer";
 }
 

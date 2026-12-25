@@ -127,8 +127,8 @@ export const HUD_CSS = `
   .seatly-bottom { left: 18px; right: 18px; bottom: 18px; flex-direction: column; align-items: stretch; gap: 10px; }
   .seatly-place { gap: 12px; }
   .seatly-number { font-size: 50px; line-height: 44px; }
-  .seatly-place { flex-wrap: wrap; }
-  .seatly-place .seatly-link { flex-basis: 100%; justify-content: flex-start; margin-bottom: -8px; }
+  .seatly-place { display: grid; grid-template-columns: auto 1fr; }
+  .seatly-place .seatly-link { grid-column: 1 / -1; justify-self: start; margin-bottom: -8px; }
   .seatly-actions { align-items: stretch; }
   .seatly-row { justify-content: space-between; }
   .seatly-chips { justify-content: flex-start; }
@@ -144,6 +144,9 @@ export const HUD_CSS = `
   .seatly-top { top: 14px; }
   .seatly-bottom { bottom: 12px; }
   .seatly-number { font-size: 44px; line-height: 40px; }
+}
+@media (pointer: coarse) {
+  .seatly-chip { min-height: 44px; padding: 0 14px; }
 }
 @media (prefers-reduced-motion: reduce) {
   .seatly-stage, .seatly-buy, .seatly-link { transition: none; }
