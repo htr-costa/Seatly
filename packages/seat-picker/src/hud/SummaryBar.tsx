@@ -1,6 +1,6 @@
 "use client";
 
-import { buttonBase, glass } from "./styles";
+import { buttonBase, CORAL, INK, PAPER } from "./styles";
 
 export function SummaryBar({
   label,
@@ -14,13 +14,15 @@ export function SummaryBar({
   return (
     <div
       style={{
-        ...glass,
+        background: PAPER,
+        color: INK,
+        fontWeight: 600,
         position: "absolute",
         left: 16,
         right: 16,
         bottom: 16,
         zIndex: 10,
-        borderRadius: 12,
+        borderRadius: 6,
         padding: "8px 8px 8px 16px",
         display: "flex",
         alignItems: "center",
@@ -38,10 +40,10 @@ export function SummaryBar({
         onClick={onContinue}
         style={{
           ...buttonBase,
-          background: "#FFC857",
-          color: "#14100A",
+          background: CORAL,
+          color: INK,
           border: "none",
-          fontWeight: 600,
+          fontWeight: 700,
         }}
       >
         Continue

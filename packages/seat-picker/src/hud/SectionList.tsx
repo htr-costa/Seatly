@@ -45,14 +45,10 @@ export function SectionList({
     >
       <header>
         <h2>Section list</h2>
-        <button
-          type="button"
-          className="seatly-link"
-          style={{ margin: 0, justifyContent: "center" }}
-          aria-label="Close"
-          onClick={onClose}
-        >
-          ×
+        <button type="button" className="seatly-close" aria-label="Close" onClick={onClose}>
+          <svg viewBox="0 0 16 16" aria-hidden="true">
+            <path d="m3 3 10 10M13 3 3 13" />
+          </svg>
         </button>
       </header>
       <div className="seatly-panel-body" onPointerLeave={() => onFocusSection(null)}>
@@ -74,7 +70,7 @@ export function SectionList({
                     <small>
                       {s.freeCount === 0
                         ? "Sold out"
-                        : `${s.freeCount} free${s.accessible ? " · Accessible" : ""}`}
+                        : `${s.freeCount} free${s.accessible ? ", accessible" : ""}`}
                     </small>
                     <span>{formatPrice(s.priceCents)}</span>
                   </button>

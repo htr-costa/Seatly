@@ -1,21 +1,22 @@
 /* Tokens from DESIGN.md. */
 :root {
-  --bg-night: #07090f;
-  --surface-1: #121826;
-  --border: #2a3550;
-  --text-primary: #f2eee6;
-  --text-secondary: #c3c8d4;
-  --accent-floodlight: #ffc857;
-  --font-body: "Inter Variable", Inter, system-ui, sans-serif;
-  --font-display: "Barlow Condensed", "Arial Narrow", sans-serif;
+  --night: #0b1228;
+  --ink: #16213f;
+  --ink-soft: #46557d;
+  --paper: #d9f1f5;
+  --paper-2: #bfe0e8;
+  --coral: #ff5d45;
+  --sun: #ffb066;
+  --font-body: "Familjen Grotesk Variable", system-ui, sans-serif;
+  --font-display: "Krona One", "Arial Black", sans-serif;
   color-scheme: dark;
 }
 
 body {
   margin: 0;
-  background: var(--bg-night);
-  color: var(--text-primary);
-  font: 400 14px/20px var(--font-body);
+  background: var(--night);
+  color: var(--paper);
+  font: 400 15px/20px var(--font-body);
 }
 
 .shop {
@@ -25,67 +26,100 @@ body {
   height: 100dvh;
 }
 
+/* The tickets leave the stadium: one long strip, torn from the same roll as the picker's. */
 .confirm {
-  width: min(420px, calc(100vw - 32px));
+  width: min(400px, calc(100vw - 32px));
+  max-height: calc(100dvh - 32px);
   box-sizing: border-box;
-  padding: 28px;
-  border: 1px solid var(--border);
-  border-radius: 12px;
-  background: var(--surface-1);
-  color: inherit;
+  padding: 0;
+  border: 0;
+  background: none;
+  color: var(--ink);
+  filter: drop-shadow(0 24px 48px rgb(5 9 26 / 0.6));
 }
 .confirm::backdrop {
-  background: rgba(5, 7, 13, 0.6);
+  background: rgb(8 13 32 / 0.62);
+}
+.confirm-head {
+  padding: 22px 24px 20px;
+  border-radius: 6px 6px 0 0;
+  background: var(--ink);
+  color: var(--paper);
 }
 .confirm h2 {
-  margin: 0 0 4px;
-  font: 700 32px/36px var(--font-display);
-  letter-spacing: 0.02em;
+  margin: 0 0 8px;
+  font: 400 26px/32px var(--font-display);
+  letter-spacing: -0.02em;
+  color: var(--sun);
 }
 .confirm p {
   margin: 0;
-  color: var(--text-secondary);
 }
 .confirm ul {
-  margin: 20px 0;
+  margin: 0;
   padding: 0;
   list-style: none;
-  font-variant-numeric: tabular-nums;
 }
+/* Bites at the bottom corners of each ticket, and the holes between two of them. */
 .confirm li {
   display: flex;
+  align-items: center;
   justify-content: space-between;
   gap: 16px;
-  padding: 10px 0;
-  border-top: 1px solid var(--border);
+  padding: 14px 24px;
+  background: var(--paper);
+  font-variant-numeric: tabular-nums;
+  mask:
+    radial-gradient(circle at 0 100%, #0000 8px, #000 8.5px),
+    radial-gradient(circle at 100% 100%, #0000 8px, #000 8.5px),
+    radial-gradient(circle at 50% 100%, #0000 2.4px, #000 2.9px) 1px 0 / 9px 100% repeat-x;
+  mask-composite: intersect;
 }
-.confirm li:last-child {
-  font-weight: 600;
+.confirm li strong {
+  font: 400 20px/28px var(--font-display);
+  letter-spacing: -0.02em;
+}
+.confirm-end {
+  padding: 18px 24px 24px;
+  border-radius: 0 0 6px 6px;
+  background: var(--paper);
+}
+.confirm-total {
+  display: flex;
+  justify-content: space-between;
+  font-weight: 700;
+  font-size: 18px;
+  line-height: 24px;
+}
+.confirm-note {
+  padding-top: 4px;
+  color: var(--ink-soft);
 }
 .confirm button {
   width: 100%;
-  min-height: 48px;
-  margin-top: 20px;
+  min-height: 52px;
+  margin-top: 18px;
   border: 0;
-  border-radius: 3px;
-  background: var(--accent-floodlight);
-  color: #14100a;
-  font: 700 18px/22px var(--font-display);
-  letter-spacing: 0.07em;
-  text-transform: uppercase;
+  border-radius: 4px;
+  background: var(--coral);
+  color: var(--ink);
+  font: 700 17px/22px var(--font-body);
   cursor: pointer;
 }
+.confirm button:hover {
+  background: #ff7660;
+}
 .confirm button:focus-visible {
-  outline: 2px solid var(--accent-floodlight);
+  outline: 3px solid var(--ink);
   outline-offset: 2px;
 }
 
 .readout {
   position: absolute;
   top: 88px;
-  left: 36px;
+  left: 24px;
   margin: 0;
-  color: var(--text-secondary);
+  color: var(--paper);
   font:
     400 12px/18px ui-monospace,
     Consolas,

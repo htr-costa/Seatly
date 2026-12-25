@@ -168,10 +168,10 @@ await hold(0.5);
 await move({ x: width * 0.2, y: height * 0.55 }, 1.9);
 await hold(0.4);
 await page.mouse.up();
-await move(await centerOf(page.locator(".seatly-place button")), 0.8);
+await move(await centerOf(page.locator(".seatly-back")), 0.8);
 await click();
 await hold(1.9);
-await move(await centerOf(page.locator(".seatly-place button")), 0.3);
+await move(await centerOf(page.locator(".seatly-back")), 0.3);
 await click();
 await hold(2.6);
 

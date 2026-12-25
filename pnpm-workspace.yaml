@@ -1,3 +1,6 @@
 packages:
   - "packages/*"
   - "apps/*"
+minimumReleaseAgeExclude:
+  - "@fontsource-variable/familjen-grotesk@6.0.0"
+  - "@fontsource/krona-one@6.0.0"

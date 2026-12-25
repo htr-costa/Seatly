@@ -23,10 +23,13 @@ export function Confirmation({
   const total = seats.reduce((sum, s) => sum + s.priceCents, 0);
   return (
     <dialog ref={ref} className="confirm" aria-labelledby="confirm-title" onClose={onClose}>
-      <h2 id="confirm-title">{seats.length === 1 ? "Your seat" : "Your seats"}</h2>
-      <p>
-        {event.home.name} v {event.away.name}, {event.dateLabel}
-      </p>
+      <div className="confirm-head">
+        <h2 id="confirm-title">{seats.length === 1 ? "Your seat" : "Your seats"}</h2>
+        <p>
+          {event.home.name} v {event.away.name}
+        </p>
+        <p>{event.dateLabel}</p>
+      </div>
       <ul>
         {seats.map((s) => (
           <li key={s.id}>
@@ -34,18 +37,20 @@ export function Confirmation({
               Section {s.sectionId}, row {s.row}, seat {s.number}
               {s.accessible ? " (accessible)" : ""}
             </span>
-            <span>{formatPrice(s.priceCents)}</span>
+            <strong>{formatPrice(s.priceCents)}</strong>
           </li>
         ))}
-        <li>
+      </ul>
+      <div className="confirm-end">
+        <p className="confirm-total">
           <span>Total</span>
           <span>{formatPrice(total)}</span>
-        </li>
-      </ul>
-      <p>This is a demo: nothing was reserved or charged.</p>
-      <button type="button" onClick={() => ref.current?.close()}>
-        Back to the stadium
-      </button>
+        </p>
+        <p className="confirm-note">This is a demo: nothing was reserved or charged.</p>
+        <button type="button" onClick={() => ref.current?.close()}>
+          Back to the stadium
+        </button>
+      </div>
     </dialog>
   );
 }

@@ -27,7 +27,7 @@ test("the home page tells the whole story with a mouse", async ({ page }) => {
   await page.mouse.click(at.x, at.y);
   await expect(picker(page)).toHaveAttribute("data-view", "section");
   await settled(page);
-  await expect(page.getByRole("heading", { name: "Meridian Stand · Upper Tier" })).toBeVisible();
+  await expect(page.getByRole("heading", { name: "Meridian Stand, Upper Tier" })).toBeVisible();
 
   // Section: clicking a free seat selects it and flies there.
   const [seat] = seatsOf("311", true, 1);
@@ -38,7 +38,8 @@ test("the home page tells the whole story with a mouse", async ({ page }) => {
   await expect(picker(page)).toHaveAttribute("data-seat", seat!);
   await settled(page);
   const [, row, number] = /R(\d+)-S(\d+)/.exec(seat!)!;
-  await expect(page.getByRole("heading", { name: `Row ${row} · Seat ${number}` })).toBeVisible();
+  // The ticket is filled in.
+  await expect(page.getByRole("definition")).toHaveText(["311", row!, number!]);
 
   // Dragging looks around.
   const before = await page.evaluate(() => window.__seatly!.getPose()!.yaw);

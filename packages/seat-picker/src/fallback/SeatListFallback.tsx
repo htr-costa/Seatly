@@ -3,7 +3,7 @@
 import type { Venue } from "@seatly/venue-core";
 import { useEffect, useMemo, useRef } from "react";
 import { formatPrice } from "../hud/format";
-import { buttonBase, glass } from "../hud/styles";
+import { buttonBase, CORAL, INK, PAPER, surface } from "../hud/styles";
 import type { InteractionStore } from "../interaction/store";
 import { useInteraction } from "../interaction/use-interaction";
 import { buildSeatRows, buildSectionList } from "./list-model";
@@ -55,13 +55,13 @@ export function SeatListFallback({
         inset: 0,
         overflowY: "auto",
         padding: "16px 16px 88px",
-        color: "#F2EEE6",
-        background: "#07090F",
+        color: PAPER,
+        background: "#0B1228",
         fontSize: 14,
         lineHeight: "20px",
       }}
     >
-      <p style={{ margin: "0 0 16px", color: "#A9B1C3" }}>{FALLBACK_TEXT}</p>
+      <p style={{ margin: "0 0 16px", color: "#A9BBDD" }}>{FALLBACK_TEXT}</p>
       {sectionIndex < 0 ? (
         <ul style={{ listStyle: "none", margin: 0, padding: 0, display: "grid", gap: 8 }}>
           {sections.map((s) => (
@@ -72,10 +72,11 @@ export function SeatListFallback({
                 data-section={s.index}
                 onClick={() => store.enterSection(s.index)}
                 style={{
-                  ...glass,
+                  ...surface,
                   ...buttonBase,
                   width: "100%",
                   display: "flex",
+                  alignItems: "center",
                   justifyContent: "space-between",
                   gap: 12,
                   textAlign: "left",
@@ -84,7 +85,7 @@ export function SeatListFallback({
               >
                 <span>{s.label}</span>
                 <span>
-                  {formatPrice(s.priceCents)} ·{" "}
+                  {formatPrice(s.priceCents)},{" "}
                   {s.freeCount === 0 ? "sold out" : `${s.freeCount} free`}
                 </span>
               </button>
@@ -97,7 +98,7 @@ export function SeatListFallback({
             type="button"
             className="seatly-hud-btn"
             onClick={() => store.back()}
-            style={{ ...glass, ...buttonBase, background: "#1B2335", marginBottom: 16 }}
+            style={{ ...surface, ...buttonBase, marginBottom: 16 }}
           >
             All sections
           </button>
@@ -109,7 +110,7 @@ export function SeatListFallback({
           </h2>
           {rows.map((r) => (
             <div key={r.row} role="group" aria-label={`Row ${r.row}`} style={{ marginBottom: 12 }}>
-              <div style={{ color: "#A9B1C3", marginBottom: 4 }}>Row {r.row}</div>
+              <div style={{ color: "#A9BBDD", marginBottom: 4 }}>Row {r.row}</div>
               <div style={{ display: "flex", flexWrap: "wrap", gap: 4 }}>
                 {r.seats.map((seat) => {
                   const isSelected = selectedSet.has(seat.index);
@@ -127,9 +128,9 @@ export function SeatListFallback({
                         ...buttonBase,
                         padding: "0 4px",
                         fontVariantNumeric: "tabular-nums",
-                        background: isSelected ? "#3B82F6" : "#1B2335",
-                        color: seat.available ? "#F2EEE6" : "#6B7280",
-                        border: `1px solid ${isSelected ? "#E6F0FF" : "#2A3550"}`,
+                        background: isSelected ? CORAL : "#1B2747",
+                        color: isSelected ? INK : seat.available ? PAPER : "#8290B4",
+                        border: `1px solid ${isSelected ? PAPER : "#33436F"}`,
                         textDecoration: seat.available ? "none" : "line-through",
                       }}
                     >

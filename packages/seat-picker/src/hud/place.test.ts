@@ -1,6 +1,6 @@
 import { auroraPark, generateVenue, getSectionSummary } from "@seatly/venue-core";
 import { describe, expect, it } from "vitest";
-import { describeAction, describePlace, type PlaceInput } from "./place";
+import { describeAction, describeNextStep, describePlace, type PlaceInput } from "./place";
 
 const venue = generateVenue(auroraPark);
 const free = new Uint8Array(venue.seatCount).fill(1);
@@ -20,7 +20,7 @@ const input = (over: Partial<PlaceInput>): PlaceInput => ({
 describe("describePlace", () => {
   it("invites to choose while nothing is pointed at", () => {
     const p = describePlace(input({}));
-    expect(p.number).toBeNull();
+    expect([p.section, p.row, p.seat]).toEqual([null, null, null]);
     expect(p.title).toBe("Choose a section");
     expect(p.detail).toBe("41,960 seats from $38");
     expect(p.back).toBeNull();
@@ -30,24 +30,27 @@ describe("describePlace", () => {
     const s = getSectionSummary(venue, free, section);
     const hovered = describePlace(input({ hoveredSection: section, lastSection: 0 }));
     expect(hovered).toMatchObject({
-      number: "318",
-      title: `${s.stand} · ${s.tierName}`,
+      section: "318",
+      row: null,
+      seat: null,
+      title: `${s.stand}, ${s.tierName}`,
       detail: `${s.freeCount} seats from $${s.priceCents / 100}`,
       back: null,
     });
-    expect(describePlace(input({ lastSection: section })).number).toBe("318");
+    expect(describePlace(input({ lastSection: section })).section).toBe("318");
   });
 
   it("offers the way out of a section and of a seat", () => {
     const view = { kind: "section", sectionIndex: section } as const;
     expect(describePlace(input({ view, hoveredSection: 3 }))).toMatchObject({
-      number: "318",
+      section: "318",
       back: "All sections",
     });
     const inSeat = { kind: "seat", sectionIndex: section, seatIndex: seat } as const;
     expect(describePlace(input({ view: inSeat }))).toMatchObject({
-      number: "318",
-      title: "Row 25 · Seat 8",
+      section: "318",
+      row: "25",
+      seat: "8",
       back: "Section 318",
     });
   });
@@ -55,8 +58,8 @@ describe("describePlace", () => {
   it("describes a tapped seat with its state in words", () => {
     const view = { kind: "section", sectionIndex: section } as const;
     const tapped = describePlace(input({ view, detailSeat: seat, selected: [seat] }));
-    expect(tapped.title).toBe("Row 25 · Seat 8");
-    expect(tapped.detail).toMatch(/^\$\d+ · Selected$/);
+    expect(tapped).toMatchObject({ row: "25", seat: "8" });
+    expect(tapped.detail).toMatch(/^Selected, \$\d+$/);
     const taken = free.slice();
     taken[seat] = 0;
     expect(describePlace(input({ view, detailSeat: seat, availability: taken })).detail).toContain(
@@ -117,5 +120,20 @@ describe("describeAction", () => {
     expect(describeAction(input({}))).toBeNull();
     const view = { kind: "section", sectionIndex: section } as const;
     expect(describeAction(input({ view }))).toBeNull();
+  });
+});
+
+describe("describeNextStep", () => {
+  it("says what to do on the blank stub", () => {
+    const view = { kind: "section", sectionIndex: section } as const;
+    expect(describeNextStep(input({}))).toBe("Start with a section");
+    expect(describeNextStep(input({ hoveredSection: section }))).toBe("Open it to pick a seat");
+    expect(describeNextStep(input({ view }))).toBe("Pick a lit seat");
+    const none = new Uint8Array(venue.seatCount);
+    expect(describeNextStep(input({ view, availability: none }))).toBe("Try another section");
+    const inSeat = { kind: "seat", sectionIndex: section, seatIndex: seat } as const;
+    expect(describeNextStep(input({ view: inSeat, availability: none }))).toBe(
+      "This seat is taken",
+    );
   });
 });

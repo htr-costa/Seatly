@@ -20,9 +20,11 @@ export type PlaceInput = {
   selected: readonly number[];
 };
 
-/** Texts of the bottom left corner: where the visitor is. */
+/** What is printed on the ticket: where the visitor is. Empty fields are still to be chosen. */
 export type Place = {
-  number: string | null;
+  section: string | null;
+  row: string | null;
+  seat: string | null;
   title: string;
   detail: string;
   /** Label of the way out, or `null` in the overview. */
@@ -30,6 +32,7 @@ export type Place = {
 };
 
 const count = new Intl.NumberFormat("en-US");
+const listed = (parts: string[]) => parts.filter(Boolean).join(", ");
 
 function sectionDetail(s: SectionSummary): string {
   if (s.freeCount === 0) return "Sold out";
@@ -37,49 +40,42 @@ function sectionDetail(s: SectionSummary): string {
   return `${count.format(s.freeCount)} ${noun} from ${formatPrice(s.priceCents)}`;
 }
 
-function sectionTitle(s: { stand: string; tierName: string }): string {
-  return [s.stand, s.tierName].filter(Boolean).join(" · ");
-}
+const standOf = (s: { stand: string; tierName: string }) => listed([s.stand, s.tierName]);
 
-/** The section the footer names in the overview. */
-const namedSection = (input: PlaceInput) => input.hoveredSection ?? input.lastSection;
+/** The section the ticket names in the overview. */
+export const namedSection = (input: PlaceInput) => input.hoveredSection ?? input.lastSection;
+
+function seatPlace(input: PlaceInput, index: number, back: string): Place {
+  const seat = getSeatInfo(input.venue, index);
+  const free = input.availability[index] !== 0;
+  const state = !free ? "Taken" : input.selected.includes(index) ? "Selected" : "Free";
+  return {
+    section: seat.sectionLabel,
+    row: String(seat.row),
+    seat: String(seat.number),
+    title: standOf(seat),
+    detail: listed([state, formatPrice(seat.priceCents), seat.accessible ? "accessible" : ""]),
+    back,
+  };
+}
 
 export function describePlace(input: PlaceInput): Place {
   const { venue, availability, view } = input;
   if (view.kind === "seat") {
-    const seat = getSeatInfo(venue, view.seatIndex);
-    return {
-      number: seat.sectionLabel,
-      title: `Row ${seat.row} · Seat ${seat.number}`,
-      detail: [
-        sectionTitle(seat),
-        seat.accessible ? "Accessible" : "",
-        availability[view.seatIndex] === 0 ? "Taken" : "",
-      ]
-        .filter(Boolean)
-        .join(" · "),
-      back: `Section ${seat.sectionLabel}`,
-    };
+    const { sectionLabel } = getSeatInfo(venue, view.seatIndex);
+    return seatPlace(input, view.seatIndex, `Section ${sectionLabel}`);
   }
   if (view.kind === "section" && input.detailSeat !== null) {
-    const seat = getSeatInfo(venue, input.detailSeat);
-    const free = availability[input.detailSeat] !== 0;
-    const state = !free ? "Taken" : input.selected.includes(input.detailSeat) ? "Selected" : "Free";
-    return {
-      number: seat.sectionLabel,
-      title: `Row ${seat.row} · Seat ${seat.number}`,
-      detail: [formatPrice(seat.priceCents), seat.accessible ? "Accessible" : "", state]
-        .filter(Boolean)
-        .join(" · "),
-      back: "All sections",
-    };
+    return seatPlace(input, input.detailSeat, "All sections");
   }
   const index = view.kind === "section" ? view.sectionIndex : namedSection(input);
   if (index !== null) {
     const s = getSectionSummary(venue, availability, index);
     return {
-      number: s.label,
-      title: sectionTitle(s),
+      section: s.label,
+      row: null,
+      seat: null,
+      title: standOf(s),
       detail: sectionDetail(s),
       back: view.kind === "section" ? "All sections" : null,
     };
@@ -88,7 +84,9 @@ export function describePlace(input: PlaceInput): Place {
   const free = tiers.reduce((sum, t) => sum + t.freeCount, 0);
   const from = Math.min(...tiers.map((t) => t.fromPriceCents));
   return {
-    number: null,
+    section: null,
+    row: null,
+    seat: null,
     title: "Choose a section",
     detail: free === 0 ? "Sold out" : `${count.format(free)} seats from ${formatPrice(from)}`,
     back: null,
@@ -99,7 +97,7 @@ export type Action = { label: string; price: string | null } & (
   { kind: "buy" } | { kind: "select"; seatIndex: number } | { kind: "enter"; sectionIndex: number }
 );
 
-/** The yellow button, or `null` when there is nothing to do yet. */
+/** The stub of the ticket as a button, or `null` when there is nothing to do yet. */
 export function describeAction(input: PlaceInput): Action | null {
   const { venue, availability, view, selected } = input;
   const inView = view.kind === "seat" ? view.seatIndex : null;
@@ -126,4 +124,15 @@ export function describeAction(input: PlaceInput): Action | null {
     return { kind: "enter", sectionIndex, label: "See the seats", price: null };
   }
   return null;
+}
+
+/** What the blank stub asks for while there is no action. */
+export function describeNextStep(input: PlaceInput): string {
+  const { view } = input;
+  if (view.kind === "seat") return "This seat is taken";
+  if (view.kind === "overview") {
+    return namedSection(input) === null ? "Start with a section" : "Open it to pick a seat";
+  }
+  const { freeCount } = getSectionSummary(input.venue, input.availability, view.sectionIndex);
+  return freeCount === 0 ? "Try another section" : "Pick a lit seat";
 }

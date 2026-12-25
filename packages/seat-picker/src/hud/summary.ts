@@ -13,6 +13,6 @@ export function summarizeSelection(seats: readonly PickedSeat[]): {
   return {
     count,
     totalCents,
-    label: `${count} ${count === 1 ? "seat" : "seats"} · ${formatPrice(totalCents)}`,
+    label: `${count} ${count === 1 ? "seat" : "seats"}, ${formatPrice(totalCents)}`,
   };
 }
