@@ -29,7 +29,9 @@ const NIGHT = "#0c1430";
 /** Turn of the street grid. */
 const CITY_YAW = 0.42;
 /** Distance from the square to the quay, and from the quay to the far bank, meters. */
-const HARBOR = { margin: 34, width: 260 };
+export const HARBOR = { margin: 34, width: 260 };
+/** Promenade lamps along both banks: average spacing and distance from the water, meters. */
+const BANK_LAMPS = { spacing: 24, setback: 3, phase: 57 };
 
 /** Straight quay along the street grid: `x * dx + z * dz` grows toward the water. */
 export type Quay = { dx: number; dz: number; distance: number };
@@ -58,6 +60,36 @@ export function getQuay(shape: BowlShape): Quay | null {
     shape.parapet.outer +
     PLAZA_WIDTH;
   return { dx, dz, distance: reach + HARBOR.margin };
+}
+
+/** A light source outside. `power` 1 is a street lamp of the square. */
+export type Lamp = { x: number; y: number; z: number; power: number; warm?: boolean };
+
+/**
+ * Lamps of the two banks. Lamp `i` stands somewhere in slot `i` along its bank, by plain sines
+ * that the water shader repeats, so every reflection has its lamp.
+ */
+export function harborLamps(shape: BowlShape): Lamp[] {
+  const quay = getQuay(shape);
+  if (!quay) return [];
+  const { dx, dz, distance } = quay;
+  const { spacing, setback, phase } = BANK_LAMPS;
+  const out: Lamp[] = [];
+  const n = Math.floor(CITY_RADIUS / spacing);
+  for (const far of [false, true]) {
+    const reach = distance + (far ? HARBOR.width + setback : -setback);
+    for (let slot = -n; slot < n; slot++) {
+      const id = slot + (far ? phase : 0);
+      const along = (slot + 0.5 + 0.26 * Math.sin(id * 2.4)) * spacing;
+      const x = dx * reach - dz * along;
+      const z = dz * reach + dx * along;
+      const fade = 1 - Math.hypot(x, z) / (CITY_RADIUS * 0.95);
+      if (fade <= 0) continue;
+      const power = (0.55 + 0.4 * Math.sin(id * 4.1 + 1)) * Math.min(1, fade * 3);
+      out.push({ x, y: 2, z, power, warm: Math.sin(id * 1.7) > 0.35 });
+    }
+  }
+  return out;
 }
 
 /** Deterministic pseudo-random numbers, so the city is the same on every visit. */
@@ -203,7 +235,7 @@ function plaza(part: Part, shape: BowlShape, shared: SharedUniforms): void {
 
   // Lamp posts: thin poles and a glowing head.
   const poles = new MeshBuilder();
-  const heads: number[] = [];
+  const heads: Lamp[] = harborLamps(shape);
   for (const r of rings) {
     for (let i = 0; i < r.count; i++) {
       const p = shape.outline.point(
@@ -211,7 +243,7 @@ function plaza(part: Part, shape: BowlShape, shared: SharedUniforms): void {
         r.offset,
       );
       poles.bar([p.x, 0, p.z], [p.x, 6.4, p.z], 0.16);
-      heads.push(p.x, 6.6, p.z, 1);
+      heads.push({ x: p.x, y: 6.6, z: p.z, power: 1 });
     }
   }
   // Street lamps of the ring road, smaller and cooler.
@@ -223,7 +255,7 @@ function plaza(part: Part, shape: BowlShape, shared: SharedUniforms): void {
       shape.outline.paramAtArc((i / roadLamps) * perimeter, road),
       road,
     );
-    heads.push(p.x, 7, p.z, 0.45);
+    heads.push({ x: p.x, y: 7, z: p.z, power: 0.45 });
   }
   part.add(
     poles.build(),
@@ -237,13 +269,16 @@ function plaza(part: Part, shape: BowlShape, shared: SharedUniforms): void {
 }
 
 /** Small glowing points that keep a minimum size on screen. */
-function sparks(part: Part, shared: SharedUniforms, places: number[]): Mesh {
+function sparks(part: Part, shared: SharedUniforms, lamps: readonly Lamp[]): Mesh {
   const quad = part.own(new PlaneGeometry(2, 2));
   const g = part.own(new InstancedBufferGeometry());
   g.setAttribute("position", quad.getAttribute("position"));
   g.setIndex(quad.getIndex());
+  const places = lamps.flatMap((l) => [l.x, l.y, l.z, l.power]);
   g.setAttribute("aSpark", new InstancedBufferAttribute(new Float32Array(places), 4));
-  g.instanceCount = places.length / 4;
+  const warm = lamps.map((l) => (l.warm ? 1 : 0));
+  g.setAttribute("aWarm", new InstancedBufferAttribute(new Float32Array(warm), 1));
+  g.instanceCount = lamps.length;
   const material = part.own(
     new ShaderMaterial({
       uniforms: { ...shared },
@@ -253,25 +288,26 @@ function sparks(part: Part, shared: SharedUniforms, places: number[]): Mesh {
       vertexShader: /* glsl */ `
 ${COMMON_VERTEX}
 attribute vec4 aSpark;
+attribute float aWarm;
 varying vec2 vQuad;
-varying float vPower;
+varying vec3 vLight;
 void main() {
   vec4 view = viewMatrix * vec4(aSpark.xyz, 1.0);
   float size = max(1.6, -view.z * 0.0052);
   vQuad = position.xy;
-  vPower = aSpark.w;
+  vLight = mix(vec3(0.86, 0.94, 1.0), vec3(1.0, 0.74, 0.48), aWarm) * aSpark.w;
   view.xy += position.xy * size;
   gl_Position = projectionMatrix * view;
 }
 `,
       fragmentShader: /* glsl */ `
 varying vec2 vQuad;
-varying float vPower;
+varying vec3 vLight;
 void main() {
   float d = length(vQuad);
   float core = (1.0 - smoothstep(0.12, 0.36, d)) * 1.6;
   float halo = pow(max(0.0, 1.0 - d), 2.5) * 0.35;
-  gl_FragColor = vec4(vec3(0.86, 0.94, 1.0) * (core + halo) * vPower, 1.0);
+  gl_FragColor = vec4(vLight * (core + halo), 1.0);
   #include <tonemapping_fragment>
   #include <colorspace_fragment>
 }
@@ -337,27 +373,54 @@ export function layoutCity(shape: BowlShape): Building[] {
   return out;
 }
 
-/** Dark water, combed toward the eye by the lights of both banks. */
+/**
+ * Dark water with the lamps of the banks in it. Everything is fixed to the ground: the waves lie
+ * still, and a reflection starts under its lamp and points at the eye, so while the camera turns
+ * it only swings around that lamp.
+ */
 const water = (q: Quay) => /* glsl */ `
-  float sea = dot(vWorld.xz, vec2(${q.dx.toFixed(5)}, ${q.dz.toFixed(5)})) - ${q.distance.toFixed(2)};
+  vec2 seaward = vec2(${q.dx.toFixed(5)}, ${q.dz.toFixed(5)});
+  vec2 bankwise = vec2(-seaward.y, seaward.x);
+  float sea = dot(vWorld.xz, seaward) - ${q.distance.toFixed(2)};
   float shore = fwidth(sea);
   float water = smoothstep(-shore, shore, sea) * (1.0 - smoothstep(-shore, shore, sea - ${HARBOR.width.toFixed(1)}));
-  vec2 ray = normalize(vWorld.xz - uEye.xz);
-  float across = dot(vWorld.xz, vec2(-ray.y, ray.x));
-  float along = dot(vWorld.xz, ray);
-  // Small waves, melted into their average where they are thinner than a pixel.
-  float fine = smoothstep(0.2, 0.7, fwidth(along * 0.5));
-  float wave = mix(noise2(vec2(across * 0.09, along * 0.5)), 0.5, fine);
-  // One narrow column of light under each lamp of the banks.
-  float slot = across / 17.0;
-  float lamp = floor(slot);
-  float aside = (fract(slot) - 0.5 - 0.5 * (hash11(lamp + 200.0) - 0.5)) * 17.0;
-  float column = exp(-pow((aside + (wave - 0.5) * 4.0) / 1.7, 2.0)) * (0.35 + 0.65 * hash11(lamp + 31.0));
-  column *= mix(smoothstep(0.3, 0.7, wave), 0.5, fine);
-  vec3 lampTint = mix(${glslColor("#ffb27a")}, ${glslColor("#cfe6ff")}, step(0.45, hash11(lamp + 7.0)));
-  vec3 deep = ${glslColor("#0c1a3e")} * (0.72 + 0.5 * wave);
-  deep += lampTint * column * (0.55 * exp(-(${HARBOR.width.toFixed(1)} - sea) / 70.0) + 0.34 * exp(-sea / 34.0));
-  color = mix(color, deep, water);
+  // Small waves along the banks, melted into their average where they are thinner than a pixel.
+  vec2 ripple = vec2(dot(vWorld.xz, bankwise) * 0.11, sea * 0.4);
+  float fine = smoothstep(0.25, 0.8, max(fwidth(ripple.x), fwidth(ripple.y)));
+  if (water > 0.0) {
+    // Longer waves stay visible from far away and break the reflections there.
+    float roll = noise2(ripple * vec2(0.55, 0.3) + 19.0);
+    float wave = 0.5 * roll + 0.5 * mix(noise2(ripple), 0.5, fine);
+    float swell = noise2(vWorld.xz * 0.021);
+    vec3 deep = ${glslColor("#0c1a3e")} * (0.62 + 0.4 * swell + 0.3 * wave);
+    // On to the bank behind this point, as seen from the eye: whose light arrives here?
+    vec2 ray = vWorld.xz - uEye.xz;
+    float reach = max(length(ray), 1.0);
+    ray /= reach;
+    float facing = dot(ray, seaward);
+    float bank = step(0.0, facing);
+    float open = max(abs(facing), 0.05);
+    float gone = (bank > 0.5 ? ${HARBOR.width.toFixed(1)} - sea : sea) / open;
+    float place = dot(vWorld.xz + ray * gone, bankwise) / ${BANK_LAMPS.spacing.toFixed(1)};
+    // The farther from the lamp, the wider and fainter the waves spread its light.
+    float width = 1.4 + 0.022 * gone;
+    float scale = ${BANK_LAMPS.spacing.toFixed(1)} * open * reach / (reach + gone);
+    vec3 light = vec3(0.0);
+    for (int i = -1; i <= 1; i++) {
+      float slot = floor(place) + float(i);
+      float id = slot + bank * ${BANK_LAMPS.phase.toFixed(1)};
+      float aside = (place - slot - 0.5 - 0.26 * sin(id * 2.4)) * scale + (wave - 0.5) * width * 2.6;
+      float power = 0.55 + 0.4 * sin(id * 4.1 + 1.0);
+      vec3 tint = mix(${glslColor("#cfe6ff")}, ${glslColor("#ffc68c")}, step(0.35, sin(id * 1.7)));
+      light += tint * power * exp(-aside * aside / (width * width));
+    }
+    // Broken into glints by the crests.
+    light *= smoothstep(0.34, 0.66, wave);
+    deep += light * 1.25 * exp(-gone / 40.0) * smoothstep(0.08, 0.4, abs(facing));
+    // The glow of the promenades over the water next to them.
+    deep += ${glslColor("#5a78c4")} * 0.10 * (exp(-sea / 16.0) + exp((sea - ${HARBOR.width.toFixed(1)}) / 16.0));
+    color = mix(color, deep, water);
+  }
   // The stone edge of the quay.
   color += ${glslColor("#8fa3cf")} * 0.35 * (1.0 - smoothstep(0.8, 1.6 + shore, abs(sea + 1.0)));`;
 

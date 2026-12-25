@@ -92,7 +92,7 @@ DOM over the canvas. Sizes follow the picker's own width and height through cont
 - Light is a function of position (ADR 0005): white floodlights, cool air, and a thin coral horizon behind the last row and along the rim. The rows closest to the eye fall into shade, so they frame the view.
 - From above: rows close up into bands, so the sun reads as a disc. Corners and the rim are darker than the straight sides.
 - The sun has an edge; the colors around it do not. They mix chair by chair, and the ring below shows its reflection in broken streaks.
-- Outside: fins along the facade carry a wave of coral light, slate paving runs around the building in courses, and the harbor on the sun's side reflects lamps in narrow columns.
+- Outside: fins along the facade carry a wave of coral light, slate paving runs around the building in courses, and there is a harbor on the sun's side. Every reflection in the water belongs to a lamp on one of the banks and points at the viewer; nothing outside may be tied to the screen, or it slides when the camera turns.
 - Inside: haze thickens with distance and height, under a deep blue sky.
 - The roof is visible only from below; it never hides the stands in the overview.
 - Boxes between the rings are lounges with guests in them, warm against the blue.
