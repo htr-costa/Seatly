@@ -42,6 +42,11 @@ await page.addInitScript(() => {
   let now = null;
   let queue = [];
   performance.now = () => now ?? realNow();
+  // The scene counts from the time of the frame.
+  const frameTime = Object.getOwnPropertyDescriptor(AnimationTimeline.prototype, "currentTime");
+  Object.defineProperty(document.timeline, "currentTime", {
+    get: () => now ?? frameTime.get.call(document.timeline),
+  });
   window.requestAnimationFrame = (f) => (now === null ? realFrame(f) : queue.push(f));
   window.__freeze = () => (now = realNow());
   window.__tick = (ms) => {
