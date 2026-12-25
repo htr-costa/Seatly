@@ -17,6 +17,7 @@ function StadiumScene() {
 
   const [count, setCount] = useState(0);
   const [viewed, setViewed] = useState("none");
+  const [continued, setContinued] = useState("none");
 
   return (
     <main style={{ position: "relative", height: "100vh" }}>
@@ -26,6 +27,7 @@ function StadiumScene() {
         quality={quality}
         onSelectionChange={(seats) => setCount(seats.length)}
         onViewSeat={(seat) => setViewed(seat.id)}
+        onContinue={(seats) => setContinued(seats.map((seat) => seat.id).join(","))}
       />
       <p
         style={{ position: "absolute", top: 40, left: 16, margin: 0, color: "#A9B1C3" }}
@@ -38,6 +40,12 @@ function StadiumScene() {
         data-testid="viewed-seat"
       >
         {viewed}
+      </p>
+      <p
+        style={{ position: "absolute", top: 88, left: 16, margin: 0, color: "#A9B1C3" }}
+        data-testid="continued-seats"
+      >
+        {continued}
       </p>
       <p style={{ position: "absolute", top: 16, left: 16, margin: 0, color: "#A9B1C3" }}>
         {venue.config.name}: {venue.seatCount} seats, quality {quality}

@@ -57,6 +57,15 @@ Display: a geometric sans for headings (for example Sora); body: a neutral sans 
 
 Spacing uses a 4px base: `4, 8, 12, 16, 24, 32, 48, 64` (`--space-1` to `--space-8`). Radii: 6px for controls, 12px for panels, 999px for pills. Panels are translucent dark glass over the scene, with a 1px `--border`.
 
+## HUD
+
+DOM overlays on top of the canvas, built as translucent dark glass panels (`rgba(18, 24, 38, 0.78)`, blur 8px, 1px `--border`, 12px radius). They only capture pointer events inside their own boxes, so the rest of the canvas stays interactive, and a click on them never counts as a canvas background click.
+
+- `SummaryBar`: fixed at the bottom, 16px from the edges. Shows "N seats · $total" with tabular figures, or "No seats selected", and a "Continue" button (`--accent-floodlight` fill, dark text, disabled without seats).
+- `BackButton`: "All sections", top left, `--surface-2` fill; only shown while zoomed into a section. Returns to the overview and keeps the selection.
+- `Notice`: top center live region (`role="status"`) with "You can select up to 8 seats."; hides after about 4 seconds or through its dismiss button.
+- Buttons are real `<button>` elements, at least 44x44px, with the 2px `--accent-floodlight` focus ring.
+
 ## Scene lighting
 
 Tokens used by `NightLighting` in `packages/seat-picker`.
