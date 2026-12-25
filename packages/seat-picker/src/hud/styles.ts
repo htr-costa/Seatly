@@ -117,7 +117,7 @@ export const HUD_CSS = `
 .seatly-item small { color: #A9B1C3; font-size: 13px; }
 .seatly-item[data-empty="true"] { color: #A9B1C3; }
 
-.seatly:focus-visible::after { content: ""; position: absolute; inset: 0; z-index: 6; pointer-events: none; box-shadow: inset 0 0 0 2px #FFC857; }
+.seatly:focus-visible:not([data-clicked="true"])::after { content: ""; position: absolute; inset: 0; z-index: 6; pointer-events: none; box-shadow: inset 0 0 0 2px #FFC857; }
 .seatly button:focus-visible, .seatly-hud-btn:focus-visible { outline: 2px solid #FFC857; outline-offset: 2px; }
 .seatly-hud-btn:disabled { opacity: 0.5; cursor: not-allowed; }
 

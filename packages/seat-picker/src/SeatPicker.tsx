@@ -179,6 +179,13 @@ function Picker3D(props: InnerProps & { quality: QualityOption; onFailed: () => 
   const listButtonRef = useRef<HTMLButtonElement>(null);
   const inputRef = useRef<InputMode>("pointer");
   const [input, setInput] = useState<InputMode>("pointer");
+  // Browsers may show the focus ring for a click that moves the focus here; a key brings it back.
+  const [clicked, setClicked] = useState(false);
+  useEffect(() => {
+    const onKey = () => setClicked(false);
+    window.addEventListener("keydown", onKey, true);
+    return () => window.removeEventListener("keydown", onKey, true);
+  }, []);
   const [ready, setReady] = useState(false);
   const [listOpen, setListOpen] = useState(false);
   const [lastSection, setLastSection] = useState<number | null>(null);
@@ -325,6 +332,7 @@ function Picker3D(props: InnerProps & { quality: QualityOption; onFailed: () => 
       data-hover-seat={hoveredSeat === null ? undefined : venue.seatIds[hoveredSeat]}
       data-quality={preset}
       data-ready={ready}
+      data-clicked={clicked}
       role="application"
       aria-label={
         "Seat picker. Arrow keys move, Enter opens a section or a seat view, " +
@@ -333,6 +341,7 @@ function Picker3D(props: InnerProps & { quality: QualityOption; onFailed: () => 
       tabIndex={0}
       onPointerDown={(e) => {
         changeInput("pointerdown");
+        setClicked(true);
         if (e.pointerType === "touch") changeInput("touchdown");
         if (e.target instanceof HTMLCanvasElement) {
           e.currentTarget.focus({ preventScroll: true });

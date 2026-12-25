@@ -66,6 +66,17 @@ test("a button that disappears hands the focus back to the picker", async ({ pag
   await expect(picker(page)).toHaveAttribute("data-hover-section", /.+/);
 });
 
+test("the focus ring belongs to the keyboard: clicks do not show it", async ({ page }) => {
+  await open(page);
+  const ring = () =>
+    picker(page).evaluate((el) => getComputedStyle(el, "::after").boxShadow !== "none");
+  await page.mouse.click(720, 400);
+  await expect(page.getByRole("application")).toBeFocused();
+  expect(await ring()).toBe(false);
+  await page.keyboard.press("ArrowRight");
+  await expect.poll(ring).toBe(true);
+});
+
 test("keyboard focus survives a resting mouse, and a real move takes over", async ({ page }) => {
   await open(page);
   await page.mouse.move(640, 430, { steps: 3 });
