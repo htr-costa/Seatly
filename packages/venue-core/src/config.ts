@@ -1,6 +1,7 @@
 import { z } from "zod";
 import { isMosaicText } from "./mosaic";
-import type { VenueConfig } from "./types";
+import { rowHeight, rowOffset } from "./rows";
+import type { TierConfig, VenueConfig } from "./types";
 
 export class VenueConfigError extends Error {
   readonly issues: string[];
@@ -15,6 +16,14 @@ export class VenueConfigError extends Error {
 /** Limits of the typed arrays in the generated seat buffers. */
 const MAX_ZONES = 256;
 const MAX_SECTIONS = 65535;
+
+/** A door and the walls on both sides of it, meters. */
+const MIN_OPENING_WIDTH = 1.8;
+/**
+ * Height between the last row of a tier and the first row of one that hangs over it, meters:
+ * a standing person plus the structure and the band on its front.
+ */
+const MIN_OVERHANG = 3.6;
 
 const id = z.string().min(1);
 const positive = z.number().positive();
@@ -78,7 +87,7 @@ const sectionSchema = z
       .object({
         rowFrom: z.number().int().min(0),
         rowTo: z.number().int().min(0),
-        width: positive,
+        width: z.number().min(MIN_OPENING_WIDTH, `must be at least ${MIN_OPENING_WIDTH} (a door)`),
       })
       .refine((o) => o.rowFrom < o.rowTo, "opening.rowFrom must be less than opening.rowTo")
       .optional(),
@@ -134,18 +143,43 @@ function path(p: ReadonlyArray<PropertyKey>): string {
   return p.map(String).join(".");
 }
 
+function duplicates(kind: string, items: ReadonlyArray<{ id: string }>): string[] {
+  const seen = new Set<string>();
+  return items.flatMap((item, i) => {
+    const repeated = seen.has(item.id);
+    seen.add(item.id);
+    return repeated ? [`${kind}s.${i}.id: duplicate ${kind} id "${item.id}"`] : [];
+  });
+}
+
+/** A tier may hang over the one below it only with room for people in between. */
+function overhangs(tiers: readonly TierConfig[]): string[] {
+  const order = tiers.map((_, i) => i).sort((a, b) => tiers[a]!.baseHeight - tiers[b]!.baseHeight);
+  return order.slice(1).flatMap((i, k) => {
+    const above = tiers[i]!;
+    const below = tiers[order[k]!]!;
+    const last = below.rowCount - 1;
+    const back = rowOffset(below, last) + below.rowDepth / 2;
+    if (above.startOffset - above.rowDepth / 2 >= back - 1e-6) return [];
+    if (above.baseHeight - rowHeight(below, last) >= MIN_OVERHANG) return [];
+    return [
+      `tiers.${i}: tier "${above.id}" hangs over tier "${below.id}" and must start at least ${MIN_OVERHANG} m above its last row`,
+    ];
+  });
+}
+
 /** Cross-reference rules that need the whole config. Assumes the shape is valid. */
 function crossChecks(c: VenueConfig): string[] {
-  const issues: string[] = [];
+  const issues = [
+    ...duplicates("tier", c.tiers),
+    ...duplicates("zone", c.zones),
+    ...duplicates("section", c.sections),
+    ...overhangs(c.tiers),
+  ];
   const tiers = new Map(c.tiers.map((t) => [t.id, t]));
   const zoneIds = new Set(c.zones.map((z) => z.id));
-  const seen = new Set<string>();
 
   c.sections.forEach((s, i) => {
-    if (seen.has(s.id)) {
-      issues.push(`sections.${i}.id: duplicate section id "${s.id}"`);
-    }
-    seen.add(s.id);
     const tier = tiers.get(s.tierId);
     if (!tier) issues.push(`sections.${i}.tierId: unknown tier "${s.tierId}"`);
     if (!zoneIds.has(s.zoneId)) issues.push(`sections.${i}.zoneId: unknown zone "${s.zoneId}"`);
@@ -154,10 +188,11 @@ function crossChecks(c: VenueConfig): string[] {
         `sections.${i}.rowRange: must be within 0..${tier.rowCount} (tier "${tier.id}" rowCount)`,
       );
     }
-    if (tier && s.opening && s.opening.rowTo > tier.rowCount) {
-      issues.push(
-        `sections.${i}.opening: must be within 0..${tier.rowCount} (tier "${tier.id}" rowCount)`,
-      );
+    if (tier && s.opening) {
+      const { from, to } = s.rowRange ?? { from: 0, to: tier.rowCount };
+      if (s.opening.rowFrom < from || s.opening.rowTo > to) {
+        issues.push(`sections.${i}.opening: must be within the rows in use, ${from}..${to}`);
+      }
     }
   });
 
@@ -179,6 +214,14 @@ function crossChecks(c: VenueConfig): string[] {
         issues.push(
           `presentation.mosaic.rows: must be within 0..${tier.rowCount} (tier "${tier.id}" rowCount)`,
         );
+      } else {
+        const { rows, letterWidth, strokeWidth } = look.mosaic;
+        const height = (rows.to - rows.from) * Math.hypot(tier.rowDepth, tier.rowRise);
+        if (strokeWidth >= Math.min(letterWidth, height)) {
+          issues.push(
+            `presentation.mosaic.strokeWidth: must be less than the letters, ${letterWidth} m wide and ${height.toFixed(1)} m high`,
+          );
+        }
       }
     }
   }

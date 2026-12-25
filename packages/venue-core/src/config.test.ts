@@ -34,7 +34,10 @@ const valid = () => ({
 
 type Cfg = Omit<ReturnType<typeof valid>, "sections"> & {
   sections: Array<
-    ReturnType<typeof valid>["sections"][number] & { rowRange?: { from: number; to: number } }
+    ReturnType<typeof valid>["sections"][number] & {
+      rowRange?: { from: number; to: number };
+      opening?: { rowFrom: number; rowTo: number; width: number };
+    }
   >;
 };
 
@@ -83,6 +86,45 @@ describe("parseVenueConfig", () => {
     });
     expect(text).toContain("sections.1.id");
     expect(text).toContain("duplicate");
+  });
+
+  it("rejects duplicate tier and zone ids", () => {
+    const tiers = issuesOf((c) => {
+      c.tiers.push({ ...c.tiers[0]!, startOffset: 20, baseHeight: 12 });
+    });
+    expect(tiers).toMatch(/tiers\.1\.id: duplicate tier id "lower"/);
+    const zones = issuesOf((c) => {
+      c.zones.push({ ...c.zones[0]! });
+    });
+    expect(zones).toMatch(/zones\.1\.id: duplicate zone id "z"/);
+  });
+
+  it("rejects a tier that hangs over the one below without head room", () => {
+    const above = (startOffset: number, baseHeight: number) => (c: Cfg) => {
+      c.tiers.push({ ...c.tiers[0]!, id: "upper", startOffset, baseHeight });
+    };
+    // The lower tier ends 12.6 m out, with its last row at 4.6 m.
+    expect(issuesOf(above(10, 7))).toMatch(/tiers\.1: tier "upper" hangs over tier "lower"/);
+    const parse = (change: (c: Cfg) => void) => {
+      const c: Cfg = valid();
+      change(c);
+      return parseVenueConfig(c).tiers.length;
+    };
+    expect(parse(above(10, 9))).toBe(2);
+    expect(parse(above(14, 5))).toBe(2);
+  });
+
+  it("rejects an opening outside the rows in use or too narrow for a door", () => {
+    const opening = { rowFrom: 2, rowTo: 6, width: 2.4 };
+    expect(
+      issuesOf((c) => Object.assign(section(c), { opening, rowRange: { from: 0, to: 4 } })),
+    ).toMatch(/sections\.0\.opening: must be within the rows in use, 0\.\.4/);
+    expect(
+      issuesOf((c) => Object.assign(section(c), { opening, rowRange: { from: 3, to: 9 } })),
+    ).toMatch(/sections\.0\.opening: must be within the rows in use, 3\.\.9/);
+    expect(
+      issuesOf((c) => Object.assign(section(c), { opening: { ...opening, width: 1.5 } })),
+    ).toMatch(/opening\.width.*1\.8/);
   });
 
   it("rejects unknown tierId", () => {
@@ -194,6 +236,11 @@ describe("parseVenueConfig", () => {
       expect(parse((l) => ((l.seatColors as Record<string, string>).x = "#000000"))).toThrow(
         /seatColors.*"x"/,
       );
+    });
+    it("rejects strokes thicker than the letters", () => {
+      expect(parse((l) => (l.mosaic.strokeWidth = 8))).toThrow(/mosaic.strokeWidth/);
+      // Two rows are less than two meters of letter height.
+      expect(parse((l) => (l.mosaic.rows = { from: 1, to: 3 }))).toThrow(/mosaic.strokeWidth/);
     });
     it("rejects colors that are not #rrggbb", () => {
       expect(parse((l) => (l.mosaicColor = "red"))).toThrow(/mosaicColor.*#rrggbb/);

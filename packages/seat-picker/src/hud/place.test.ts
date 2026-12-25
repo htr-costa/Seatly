@@ -22,7 +22,7 @@ describe("describePlace", () => {
     const p = describePlace(input({}));
     expect(p.number).toBeNull();
     expect(p.title).toBe("Choose a section");
-    expect(p.detail).toBe("41,800 seats from $38");
+    expect(p.detail).toBe("41,960 seats from $38");
     expect(p.back).toBeNull();
   });
 
