@@ -1,10 +1,11 @@
 "use client";
 
-import { OrbitControls } from "@react-three/drei";
 import { Canvas } from "@react-three/fiber";
 import { getSeatInfo, getSectionSummary, type SeatInfo, type Venue } from "@seatly/venue-core";
 import { useEffect, useMemo, useRef } from "react";
 import { getCameraLimits } from "./camera";
+import { CameraRig } from "./CameraRig";
+import { InteractionLayer } from "./InteractionLayer";
 import { formatSectionTooltip } from "./hud/format";
 import { Tooltip } from "./hud/Tooltip";
 import { createInteractionStore } from "./interaction/store";
@@ -98,7 +99,12 @@ export function SeatPicker({
   return (
     <div
       data-view={view.kind}
-      style={{ position: "relative", width: "100%", height: "100%" }}
+      style={{ position: "relative", width: "100%", height: "100%", outline: "none" }}
+      tabIndex={0}
+      onPointerDown={(e) => e.currentTarget.focus({ preventScroll: true })}
+      onKeyDown={(e) => {
+        if (e.key === "Escape") store.back();
+      }}
       onPointerLeave={() => store.hoverSection(null)}
     >
       <Canvas
@@ -109,25 +115,16 @@ export function SeatPicker({
         <StadiumScene config={config} quality={settings} />
         <SeatField venue={venue} availability={availability} selected={selectedSet} />
         <SelectionOutline venue={venue} selected={selected} />
-        {view.kind === "overview" && (
-          <PickingLayer
-            venue={venue}
-            mode={{ kind: "section" }}
-            onPick={(r) => store.hoverSection(r && r.kind === "section" ? r.index : null)}
-          />
-        )}
+        <PickingLayer
+          venue={venue}
+          mode={{ kind: "section" }}
+          onPick={(r) => store.hoverSection(r && r.kind === "section" ? r.index : null)}
+        />
+        <InteractionLayer store={store} />
         {view.kind === "overview" && hoveredSection !== null && (
           <SectionOutline venue={venue} sectionIndex={hoveredSection} />
         )}
-        <OrbitControls
-          makeDefault
-          target={limits.target}
-          enablePan={false}
-          enableDamping
-          maxPolarAngle={limits.maxPolarAngle}
-          minDistance={limits.minDistance}
-          maxDistance={limits.maxDistance}
-        />
+        <CameraRig venue={venue} store={store} />
       </Canvas>
       <Tooltip text={tooltip} />
     </div>

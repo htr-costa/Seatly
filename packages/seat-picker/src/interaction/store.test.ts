@@ -71,7 +71,7 @@ describe("interaction store", () => {
     expect(s.getState().hoveredSeat).toBeNull();
   });
 
-  it("back keeps selection and clears hover", () => {
+  it("back keeps selection and the section hover, clears the seat hover", () => {
     const s = createInteractionStore({ availability: avail() });
     s.toggleSeat(1);
     s.enterSection(2);
@@ -81,7 +81,7 @@ describe("interaction store", () => {
     expect(s.getState().view).toEqual({ kind: "overview" });
     expect(s.getState().selected).toEqual([1]);
     expect(s.getState().hoveredSeat).toBeNull();
-    expect(s.getState().hoveredSection).toBeNull();
+    expect(s.getState().hoveredSection).toBe(2);
   });
 
   it("setAvailability drops seats that became unavailable and notifies once", () => {
