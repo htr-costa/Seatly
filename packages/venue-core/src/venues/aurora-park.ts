@@ -187,7 +187,7 @@ const upper = ringSections({
   opening: { rowFrom: 8, rowTo: 13, width: 2.6 },
 });
 
-/** Middle of the north side, where the name is spelled. */
+/** Middle of the north side, where the sun rises. */
 const NORTH_CENTER = (END_HALF + CORNER + LATERAL / 2) / total;
 
 export const auroraPark: VenueConfig = {
@@ -209,26 +209,31 @@ export const auroraPark: VenueConfig = {
   ],
   sections: [...lower, ...club, ...upper],
   presentation: {
-    seatColors: { lower: "#20676d", club: "#43373d", upper: "#1d5b63" },
-    mosaicColor: "#f0d0b8",
-    mosaic: {
-      text: "AURORA",
+    seatColors: {},
+    mosaicColor: "#ffffff",
+    // Aurora is the dawn: the sun comes up in the Meridian Stand and the night starts across it.
+    sunrise: {
       tierId: "upper",
       centerU: NORTH_CENTER,
-      rows: { from: 5, to: 22 },
-      letterWidth: 12.4,
-      letterGap: 2.6,
-      strokeWidth: 3.5,
+      radius: 20,
+      disc: "#ffb066",
+      glow: [
+        { color: "#ee5a43", at: 22 },
+        { color: "#a83048", at: 44 },
+        { color: "#3c4a7c", at: 78 },
+        { color: "#1c2c58", at: 112 },
+      ],
     },
-    ribbon: ["WELCOME PORT HALDEN", "MATCHDAY 31", "AURORA FC", "NORTHERN LEAGUE", "TONIGHT 20:00"],
+    ribbon: ["Aurora FC", "Port Halden", "Kick-off 20:00", "Northern League", "Matchday 31"],
     boards: [
-      { text: "AURORA PARK", background: "#0c3b40", color: "#ffe9d2" },
-      { text: "SEATLY", background: "#e9b949", color: "#1a1408" },
-      { text: "NORTHERN LEAGUE", background: "#10151f", color: "#ffb75a" },
-      { text: "FOUNDRY COFFEE", background: "#7c2f24", color: "#ffe9d2" },
-      { text: "HARBOUR LINE", background: "#e6e2d8", color: "#12303a" },
+      { text: "Aurora Park", background: "#16213f", color: "#d9f1f5" },
+      { text: "Seatly", background: "#ff5d45", color: "#16213f" },
+      { text: "Harbour Line", background: "#d9f1f5", color: "#16213f" },
+      { text: "Northern League", background: "#8c2c45", color: "#ffd9b5" },
+      { text: "Foundry Coffee", background: "#ffb066", color: "#3a1626" },
     ],
     hospitality: { tierId: "upper", boxWidth: 3.6 },
+    harbor: { centerU: NORTH_CENTER },
   },
 };
 
@@ -236,7 +241,7 @@ export const auroraPark: VenueConfig = {
 export const auroraEvent: EventInfo = {
   id: "aurora-fc-port-halden",
   competition: "Northern League",
-  dateLabel: "Saturday 20 March 2027 · 20:00",
-  home: { name: "Aurora FC", shortName: "AUR", color: "#2fb6b0" },
-  away: { name: "Port Halden", shortName: "HAL", color: "#f0b429" },
+  dateLabel: "Saturday 20 March 2027, 20:00",
+  home: { name: "Aurora FC", shortName: "AUR", color: "#ff5d45" },
+  away: { name: "Port Halden", shortName: "HAL", color: "#5f8fd6" },
 };

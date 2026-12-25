@@ -25,6 +25,9 @@ const MIN_OPENING_WIDTH = 1.8;
  */
 const MIN_OVERHANG = 3.6;
 
+/** Colors around the sun; the shaders hold them in arrays of this size. */
+export const MAX_GLOW = 5;
+
 const id = z.string().min(1);
 const positive = z.number().positive();
 const nonNegative = z.number().min(0);
@@ -58,9 +61,23 @@ const presentationSchema = z.object({
       strokeWidth: positive,
     })
     .optional(),
+  sunrise: z
+    .object({
+      tierId: id,
+      centerU: z.number().min(0).max(1),
+      radius: positive,
+      disc: color,
+      glow: z
+        .array(z.object({ color, at: nonNegative }))
+        .min(1)
+        .max(MAX_GLOW, `at most ${MAX_GLOW} colors are supported`)
+        .refine((g) => g.every((s, i) => i === 0 || s.at > g[i - 1]!.at), "must grow in distance"),
+    })
+    .optional(),
   ribbon: z.array(z.string().min(1)).min(1),
   boards: z.array(z.object({ text: z.string().min(1), background: color, color })).min(1),
   hospitality: z.object({ tierId: id, boxWidth: positive }).optional(),
+  harbor: z.object({ centerU: z.number().min(0).max(1) }).optional(),
 });
 
 const zoneSchema = z.object({
@@ -205,6 +222,9 @@ function crossChecks(c: VenueConfig): string[] {
     }
     if (look.hospitality && !tiers.has(look.hospitality.tierId)) {
       issues.push(`presentation.hospitality.tierId: unknown tier "${look.hospitality.tierId}"`);
+    }
+    if (look.sunrise && !tiers.has(look.sunrise.tierId)) {
+      issues.push(`presentation.sunrise.tierId: unknown tier "${look.sunrise.tierId}"`);
     }
     if (look.mosaic) {
       const tier = tiers.get(look.mosaic.tierId);

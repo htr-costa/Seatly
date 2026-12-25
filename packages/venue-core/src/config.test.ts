@@ -213,6 +213,17 @@ describe("parseVenueConfig", () => {
         letterGap: 1,
         strokeWidth: 2,
       },
+      sunrise: {
+        tierId: "lower",
+        centerU: 0.25,
+        radius: 12,
+        disc: "#ffb066",
+        glow: [
+          { color: "#ee5a43", at: 14 },
+          { color: "#1c2c58", at: 60 },
+        ],
+      },
+      harbor: { centerU: 0.25 },
       ribbon: ["HELLO"],
       boards: [{ text: "AD", background: "#000000", color: "#ffffff" }],
       hospitality: { tierId: "lower", boxWidth: 4 },
@@ -236,6 +247,15 @@ describe("parseVenueConfig", () => {
       expect(parse((l) => ((l.seatColors as Record<string, string>).x = "#000000"))).toThrow(
         /seatColors.*"x"/,
       );
+    });
+    it("rejects a sunrise the scene cannot draw", () => {
+      expect(parse((l) => (l.sunrise.tierId = "nope"))).toThrow(/sunrise.tierId.*nope/);
+      expect(parse((l) => (l.sunrise.glow[1]!.at = 14))).toThrow(/grow in distance/);
+      const many = Array.from({ length: 6 }, (_, i) => ({ color: "#000000", at: i }));
+      expect(parse((l) => (l.sunrise.glow = many))).toThrow(/at most 5 colors/);
+    });
+    it("rejects a harbor off the perimeter", () => {
+      expect(parse((l) => (l.harbor.centerU = 1.2))).toThrow(/harbor.centerU/);
     });
     it("rejects strokes thicker than the letters", () => {
       expect(parse((l) => (l.mosaic.strokeWidth = 8))).toThrow(/mosaic.strokeWidth/);
