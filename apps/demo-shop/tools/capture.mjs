@@ -56,6 +56,7 @@ await page.addStyleTag({
 });
 
 await page.mouse.move(width / 2, 1);
+await page.locator(".seatly-opening").waitFor({ state: "detached" });
 // The scene fades in once it is ready.
 await page.waitForFunction(
   () => getComputedStyle(document.querySelector(".seatly-stage")).opacity === "1",
