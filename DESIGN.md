@@ -12,6 +12,16 @@ The journey is one continuous shot: the whole stadium, a section, a seat, and ba
 
 What to avoid: dark glass panels, yellow buttons, condensed uppercase type, petrol-blue stands, words written in the chairs. That is the look of every stadium render, and of the first version.
 
+## The mark and the opening screen
+
+Seatly is the product; Aurora Park is only the stadium of the demo. Everything that stands for the product (icon, opening screen, picture of a shared link) is about choosing a seat and has to work for any venue: no sun, no harbor, no team.
+
+- The mark is a chair that is also a ticket: the back in `--paper` with a bite on each side and a perforation, the seat and its arms in `--coral`. On a light page it sits on a `--night` tile.
+- The opening screen shows a block of these chairs in slate. A light in `--seat-available` goes from chair to chair, as a buyer does, and rests on the one in the middle, which becomes the mark. Below: the name, "See the view before you pick the seat", and which venue is being opened.
+- It is part of the HTML of the shop, so it appears before the picker has been downloaded. Only opacity moves, so it keeps going while the stadium is built. There is no percentage, because nobody can know it.
+- The ticket stays away until the scene is there, then comes up from below.
+- After 20 seconds it suggests to reload the page. With `prefers-reduced-motion` the light stands still on the chosen chair.
+
 ## Color tokens
 
 | Token               | Value     | Use                                               |

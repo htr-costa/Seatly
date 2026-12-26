@@ -180,6 +180,7 @@ test.describe("without WebGL", () => {
   test("a list offers the same choices", async ({ page }) => {
     await page.goto("/dev/stadium");
     await expect(page.getByText("3D view unavailable. Pick seats from the list.")).toBeVisible();
+    await expect(page.locator(".seatly-opening")).toHaveCount(0);
     await expect(page.locator("canvas")).toHaveCount(0);
     const sections = page.locator("[data-fallback='list'] li button");
     expect(await sections.count()).toBeGreaterThan(5);

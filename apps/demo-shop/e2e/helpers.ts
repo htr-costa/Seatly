@@ -16,6 +16,13 @@ export async function settled(page: Page): Promise<void> {
 export async function open(page: Page, url = "/dev/stadium?quality=low&debug=1"): Promise<void> {
   await page.goto(url);
   await expect(picker(page)).toHaveAttribute("data-ready", "true", { timeout: 60_000 });
+  // The opening screen leaves and the ticket comes up; nothing is in its place before that.
+  await expect(page.locator(".seatly-opening")).toHaveCount(0);
+  await page.waitForFunction(() =>
+    [...document.querySelectorAll(".seatly-top, .seatly-bottom")].every(
+      (el) => el.getAnimations().length === 0,
+    ),
+  );
   await settled(page);
 }
 

@@ -49,6 +49,11 @@ export const HUD_CSS = `
 .seatly canvas { display: block; user-select: none; -webkit-user-select: none; }
 .seatly-stage { position: absolute; inset: 0; opacity: 0; pointer-events: none; transition: opacity 900ms ease-out; }
 .seatly-stage[data-ready="true"] { opacity: 1; pointer-events: auto; }
+/* The ticket has nothing to say before there is a stadium: it comes up from below with the scene. */
+.seatly-top, .seatly-bottom { transition: opacity 400ms 250ms ease-out, transform 550ms 250ms cubic-bezier(0.2, 0.8, 0.3, 1), visibility 0s 250ms; }
+.seatly[data-ready="false"] > .seatly-top, .seatly[data-ready="false"] > .seatly-bottom { opacity: 0; visibility: hidden; }
+.seatly[data-ready="false"] > .seatly-top { transform: translateY(-20px); }
+.seatly[data-ready="false"] > .seatly-bottom { transform: translateY(48px); }
 .seatly-shade { position: absolute; inset: 0; pointer-events: none; background: linear-gradient(to top, rgba(8, 13, 32, 0.62), transparent 26%); }
 .seatly-cut { position: absolute; inset: 0; pointer-events: none; background: #0B1228; animation: seatly-cut 260ms ease-out both; }
 @keyframes seatly-cut { from { opacity: 1; } to { opacity: 0; } }
@@ -230,6 +235,7 @@ button.seatly-stub:active { transform: translateX(9px) rotate(2.6deg); }
   .seatly-chip { min-height: 44px; }
 }
 @media (prefers-reduced-motion: reduce) {
+  .seatly-top, .seatly-bottom { transition: none; }
   .seatly-stage, .seatly-stub, .seatly-tab::before { transition: none; }
   .seatly-chip { animation: none; }
   .seatly button.seatly-stub:hover, .seatly button.seatly-stub:active { transform: none; }

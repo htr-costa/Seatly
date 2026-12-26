@@ -34,6 +34,7 @@ import {
   type QualityOption,
   type QualityPreset,
 } from "./quality";
+import { OpeningScreen } from "./opening";
 import { StadiumHost, type StadiumControls } from "./StadiumHost";
 import { useReducedMotion } from "./use-reduced-motion";
 
@@ -64,6 +65,16 @@ export type SeatPickerProps = {
   onContinue?: (seats: PickedSeat[]) => void;
   /** Called once the scene is on screen. */
   onReady?: (handle: SeatPickerHandle) => void;
+  /**
+   * Called once there is something to use: the scene, or the list without WebGL. A host that shows
+   * its own opening screen takes it away now.
+   */
+  onOpened?: () => void;
+  /**
+   * Shows the opening screen while the scene is prepared (the default). A host that already has
+   * `OpeningScreen` from `@seatly/seat-picker/opening` in its HTML turns it off here.
+   */
+  openingScreen?: boolean;
   /** Reports the preset in use, which changes over time in `auto`. */
   onQualityChange?: (preset: QualityPreset) => void;
 };
@@ -126,8 +137,16 @@ export function SeatPicker(props: SeatPickerProps) {
   const [webgl, setWebgl] = useState<boolean | null>(null);
   useEffect(() => setWebgl(isWebGLAvailable()), []);
 
-  if (webgl === null) return <div style={{ width: "100%", height: "100%" }} />;
-  return webgl ? (
+  const [openedId, setOpenedId] = useState<number | null>(null);
+  const markOpened = useCallback(() => {
+    setOpenedId(id);
+    latest.current.onOpened?.();
+  }, [id]);
+  useEffect(() => {
+    if (webgl === false) markOpened();
+  }, [webgl, markOpened]);
+
+  const picker = webgl ? (
     <Picker3D
       // Another venue starts over: nothing of the old one may be left in the interface.
       key={id}
@@ -135,10 +154,22 @@ export function SeatPicker(props: SeatPickerProps) {
       quality={quality}
       event={event}
       store={store}
+      onReady={(handle) => {
+        markOpened();
+        props.onReady?.(handle);
+      }}
       onFailed={() => setWebgl(false)}
     />
   ) : (
-    <PickerList {...props} store={store} />
+    webgl === false && <PickerList {...props} store={store} />
+  );
+  return (
+    <div style={{ position: "relative", width: "100%", height: "100%" }}>
+      {picker}
+      {props.openingScreen !== false && (
+        <OpeningScreen key={id} name={venue.config.name} done={openedId === id} />
+      )}
+    </div>
   );
 }
 

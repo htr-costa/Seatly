@@ -1,6 +1,7 @@
 "use client";
 
 import type { SeatPickerHandle, SeatPickerProps } from "@seatly/seat-picker";
+import { OpeningScreen } from "@seatly/seat-picker/opening";
 import { auroraPark, createAvailabilitySnapshot, generateVenue } from "@seatly/venue-core";
 import dynamic from "next/dynamic";
 import { useEffect, useMemo, useState } from "react";
@@ -24,14 +25,26 @@ export function DemoPicker(props: Omit<SeatPickerProps, "venue" | "availability"
   // The picker needs the browser; rendering it after mount also keeps the HTML small.
   const [mounted, setMounted] = useState(false);
   useEffect(() => setMounted(true), []);
-  if (!mounted) return null;
+  const [opened, setOpened] = useState(false);
+  return (
+    <>
+      {mounted && (
+        <MountedPicker {...props} {...{ venue, availability }} onOpened={() => setOpened(true)} />
+      )}
+      {/* Part of the HTML, so it is there long before the picker has been downloaded. */}
+      <OpeningScreen name={venue.config.name} done={opened} />
+    </>
+  );
+}
+
+/** Reads the address, which only exists in the browser. */
+function MountedPicker(props: SeatPickerProps) {
   const params = new URLSearchParams(window.location.search);
   return (
     <SeatPicker
+      openingScreen={false}
       quality={parseQuality(params.get("quality"))}
       {...props}
-      venue={venue}
-      availability={availability}
       onReady={(handle) => {
         if (params.get("debug") === "1") window.__seatly = handle;
         props.onReady?.(handle);
