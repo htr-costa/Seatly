@@ -106,6 +106,8 @@ export type VenuePresentation = {
   hospitality?: { tierId: string; boxWidth: number };
   /** Water behind the side of the bowl at this perimeter parameter. */
   harbor?: { centerU: number };
+  /** Main entrance in the outer wall, with the name of the venue above it and across from it. */
+  entrance?: { centerU: number };
 };
 
 export type TeamInfo = { name: string; shortName: string; color: string };

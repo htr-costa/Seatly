@@ -112,3 +112,19 @@ describe("buildSeatGeometry", () => {
     expect(max.x).toBeLessThanOrEqual(0.25);
   });
 });
+
+describe("MeshBuilder.quad", () => {
+  const square = [
+    [0, 0, 0],
+    [1, 0, 0],
+    [1, 1, 0],
+    [0, 1, 0],
+  ] as const;
+  const uvs = square.map(([x, y]) => [x, y] as const);
+
+  it.each([1, -1])("turns its front toward the given direction (%s)", (z) => {
+    const g = new MeshBuilder().quad(square, uvs, [0, 0, z]).build();
+    expect(g.getAttribute("normal").getZ(0)).toBe(z);
+    expect(worstWinding(g)).toBeGreaterThan(0.99);
+  });
+});

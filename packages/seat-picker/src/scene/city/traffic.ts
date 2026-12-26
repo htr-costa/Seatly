@@ -1,4 +1,5 @@
 import { ShaderMaterial } from "three";
+import { FLAG_ASIDE, planBuilding } from "../building/plan";
 import { COMMON_VERTEX, glslColor, OUTPUT, type SharedUniforms } from "../glsl";
 import type { Part } from "../part";
 import type { BowlShape } from "../shape";
@@ -47,11 +48,25 @@ export function fans(shape: BowlShape): Mover[] {
   const perimeter = outline.perimeter(start);
   const out: Mover[] = [];
   const ways = crossings(shape).map((u) => outline.arcLength(0, u, start));
+  const { main, tower, towers } = planBuilding(shape);
+  const axis = main && { n: outline.normal(main.u), at: outline.point(main.u, 0) };
+  /** Nobody walks into a stair tower or a flag pole. */
+  const inTheWay = (u: number) => {
+    const end = outline.point(u, start - length);
+    const hits = towers.some((t) => {
+      const c = outline.point(t.u, tower.offset);
+      return Math.hypot(end.x - c.x, end.z - c.z) < tower.radius + 1;
+    });
+    if (hits || !axis) return hits;
+    const right = (end.x - axis.at.x) * axis.n.z - (end.z - axis.at.z) * axis.n.x;
+    return end.x * axis.n.x + end.z * axis.n.z > 0 && Math.abs(Math.abs(right) - FLAG_ASIDE) < 0.8;
+  };
   const add = (i: number, aside: number) => {
     // Around the stalls, not through them.
     const clear = Math.abs(Math.abs(aside) - STALL_ASIDE) < 3.2 ? aside / 2 : aside;
     const arc = ways[i % ways.length]! + clear;
     const u = outline.paramAtArc((arc + perimeter) % perimeter, start);
+    if (inTheWay(u)) return;
     const { x, z } = outline.point(u, start);
     const n = outline.normal(u);
     const speed = FANS.pace * (0.8 + 0.4 * rnd());

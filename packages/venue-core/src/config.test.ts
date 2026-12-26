@@ -224,6 +224,7 @@ describe("parseVenueConfig", () => {
         ],
       },
       harbor: { centerU: 0.25 },
+      entrance: { centerU: 0.75 },
       ribbon: ["HELLO"],
       boards: [{ text: "AD", background: "#000000", color: "#ffffff" }],
       hospitality: { tierId: "lower", boxWidth: 4 },
@@ -256,6 +257,10 @@ describe("parseVenueConfig", () => {
     });
     it("rejects a harbor off the perimeter", () => {
       expect(parse((l) => (l.harbor.centerU = 1.2))).toThrow(/harbor.centerU/);
+    });
+    it("rejects an entrance off the perimeter", () => {
+      expect(parse(() => {})().presentation?.entrance?.centerU).toBe(0.75);
+      expect(parse((l) => (l.entrance.centerU = -0.1))).toThrow(/entrance.centerU/);
     });
     it("rejects strokes thicker than the letters", () => {
       expect(parse((l) => (l.mosaic.strokeWidth = 8))).toThrow(/mosaic.strokeWidth/);

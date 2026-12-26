@@ -1,6 +1,7 @@
 import type { EventInfo, Venue } from "@seatly/venue-core";
 import { Group, type PerspectiveCamera } from "three";
 import { clamp } from "../camera/pose";
+import { createBuilding } from "./building";
 import { createCity } from "./city";
 import { createExterior } from "./exterior";
 import { createField } from "./field";
@@ -46,6 +47,7 @@ export class Stadium {
   private readonly shared: SharedUniforms;
   private readonly parts: Part[];
   private readonly city: Part;
+  private readonly building: Part;
   private sinceInteraction = Infinity;
 
   constructor(venue: Venue, availability: Uint8Array, event?: EventInfo) {
@@ -53,9 +55,11 @@ export class Stadium {
     this.shared = createSharedUniforms(this.shape);
     this.seats = new SeatField(venue, this.shared, availability);
     this.city = createCity(this.shape, this.shared);
+    this.building = createBuilding(this.shape, this.shared);
     this.parts = [
       createExterior(this.shape, this.shared),
       this.city,
+      this.building,
       createField(this.shape, this.shared),
       createStands(venue, this.shape, this.shared),
       createRoof(this.shape, this.shared, event),
@@ -85,8 +89,8 @@ export class Stadium {
     this.shared.uEye.value.copy(camera.position);
     this.shared.uInside.value = 1 - smoothstep(roof.outerY - 2, parapet.y + 55, y);
     this.shared.uRoof.value = 1 - smoothstep(roof.innerY - 1, roof.innerY + 34, y);
-    // Under the roof line nothing of the city can be seen.
-    this.city.group.visible = this.shared.uInside.value < 1;
+    // Under the roof line nothing of the city and of the outside of the building can be seen.
+    this.city.group.visible = this.building.group.visible = this.shared.uInside.value < 1;
     const fading = this.seats.update(camera.position, dt);
     this.sinceInteraction += dt;
     const speed = (seen: boolean, run: number) =>

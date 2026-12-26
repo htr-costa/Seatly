@@ -78,6 +78,7 @@ const presentationSchema = z.object({
   boards: z.array(z.object({ text: z.string().min(1), background: color, color })).min(1),
   hospitality: z.object({ tierId: id, boxWidth: positive }).optional(),
   harbor: z.object({ centerU: z.number().min(0).max(1) }).optional(),
+  entrance: z.object({ centerU: z.number().min(0).max(1) }).optional(),
 });
 
 const zoneSchema = z.object({

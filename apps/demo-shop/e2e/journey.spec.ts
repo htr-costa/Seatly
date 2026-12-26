@@ -133,7 +133,7 @@ test("shift adds seats up to the limit, a click on a selected one removes it", a
   await page.mouse.click(ninth.x, ninth.y);
   await page.keyboard.up("Shift");
   await expect(count(page)).toHaveText("8");
-  await expect(page.getByRole("status")).toContainText("You can select up to 8 seats.");
+  await expect(picker(page).getByRole("status")).toContainText("You can select up to 8 seats.");
   await expect(picker(page)).toHaveAttribute("data-view", "section");
 
   const first = await seatPoint(page, seats[0]!);
@@ -148,7 +148,7 @@ test("shift adds seats up to the limit, a click on a selected one removes it", a
   await expect(count(page)).toHaveText("6");
   await page.getByRole("button", { name: /Buy 6 seats/ }).click();
   await expect(page.getByTestId("continued-seats")).toHaveText(seats.slice(2, 8).join(","));
-  await expect(page.getByRole("status")).toHaveText("", { timeout: 10_000 });
+  await expect(picker(page).getByRole("status")).toHaveText("", { timeout: 10_000 });
 });
 
 test("dragging and zooming never enter a section", async ({ page }) => {
