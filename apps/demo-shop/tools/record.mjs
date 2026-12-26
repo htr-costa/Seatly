@@ -1,8 +1,13 @@
 /**
- * Records the whole journey (overview, section, seat, and back) as an MP4 with ffmpeg.
+ * Records the whole journey (overview, section, seat, and back) with ffmpeg.
  *
  *   node apps/demo-shop/tools/record.mjs --out journey.mp4 [--url http://localhost:3200]
- *     [--size 1440x810] [--fps 60] [--frames dir]
+ *     [--size 1440x810] [--fps 60] [--frames dir] [--short]
+ *
+ * An `--out` that ends in .webp gives an animation that loops, like the one in the README:
+ *
+ *   node apps/demo-shop/tools/record.mjs --short --size 1200x676 --fps 20 --width 960
+ *     --out docs/images/journey.webp
  *
  * The page runs on a virtual clock that advances one frame per screenshot, so the video is smooth
  * on any machine. It shows how the motion looks; tools/perf.mjs tells how fast it runs.
@@ -22,6 +27,12 @@ const { values: o } = parseArgs({
     fps: { type: "string", default: "60" },
     section: { type: "string", default: "311" },
     seat: { type: "string", default: "311-R25-S8" },
+    /** Width of the result; the page keeps the one of `size`. */
+    width: { type: "string" },
+    /** WebP quality, from 0 to 100. */
+    quality: { type: "string", default: "60" },
+    /** Ends in the seat, after a single look around, with shorter pauses. */
+    short: { type: "boolean", default: false },
     /** Also writes every frame here as JPEG, to inspect the transitions. */
     frames: { type: "string" },
   },
@@ -59,9 +70,14 @@ await page.addInitScript(() => {
 await page.goto(`${o.url}/?debug=1`);
 await page.waitForFunction(() => window.__seatly, undefined, { timeout: 60_000 });
 await page.locator(".seatly[data-ready=true][data-settled=true]").waitFor({ timeout: 60_000 });
-// CSS fades run on the real clock: start with the scene fully visible.
+// CSS runs on the real clock: start once the opening screen has left and the ticket is up.
+await page.locator(".seatly-opening").waitFor({ state: "detached" });
 await page.waitForFunction(
-  () => getComputedStyle(document.querySelector(".seatly-stage")).opacity === "1",
+  () =>
+    getComputedStyle(document.querySelector(".seatly-stage")).opacity === "1" &&
+    [...document.querySelectorAll(".seatly-top, .seatly-bottom")].every(
+      (el) => el.getAnimations().length === 0,
+    ),
 );
 // A cursor for the viewer: screenshots do not include the system one.
 await page.evaluate(() => {
@@ -81,11 +97,16 @@ await page.evaluate(() => {
   window.__freeze();
 });
 
+// prettier-ignore
+const codec = o.out.endsWith(".webp")
+  ? ["-c:v", "libwebp_anim", "-loop", "0", "-quality", o.quality, "-compression_level", "6"]
+  : ["-c:v", "libx264", "-pix_fmt", "yuv420p", "-crf", "18", "-preset", "fast", "-movflags", "+faststart"];
+const scale = o.width ? ["-vf", `scale=${o.width}:-2:flags=lanczos`] : [];
 const ffmpeg = spawn(
   "ffmpeg",
   // prettier-ignore
   ["-v", "error", "-y", "-f", "image2pipe", "-c:v", "mjpeg", "-framerate", o.fps, "-i", "-",
-   "-c:v", "libx264", "-pix_fmt", "yuv420p", "-crf", "18", "-preset", "fast", "-movflags", "+faststart", o.out],
+   ...scale, ...codec, o.out],
   { stdio: ["pipe", "inherit", "inherit"] },
 );
 const cdp = await page.context().newCDPSession(page);
@@ -149,9 +170,9 @@ const target = await find("data-hover-section", o.section, {
   step: 12,
 });
 await page.mouse.move(at.x, at.y);
-await hold(0.8);
+await hold(o.short ? 0.4 : 0.8);
 await move(target, 1);
-await hold(0.7);
+await hold(o.short ? 0.6 : 0.7);
 await click();
 await hold(2.1);
 const seat = await find("data-hover-seat", o.seat, {
@@ -169,16 +190,22 @@ await hold(2.4);
 await move({ x: width * 0.42, y: height * 0.4 }, 0.5);
 await page.mouse.down();
 await move({ x: width * 0.72, y: height * 0.47 }, 1.4);
-await hold(0.5);
-await move({ x: width * 0.2, y: height * 0.55 }, 1.9);
+if (!o.short) {
+  await hold(0.5);
+  await move({ x: width * 0.2, y: height * 0.55 }, 1.9);
+}
 await hold(0.4);
 await page.mouse.up();
-await move(await centerOf(page.locator(".seatly-back")), 0.8);
-await click();
-await hold(1.9);
-await move(await centerOf(page.locator(".seatly-back")), 0.3);
-await click();
-await hold(2.6);
+if (o.short) {
+  await hold(1.2);
+} else {
+  await move(await centerOf(page.locator(".seatly-back")), 0.8);
+  await click();
+  await hold(1.9);
+  await move(await centerOf(page.locator(".seatly-back")), 0.3);
+  await click();
+  await hold(2.6);
+}
 
 ffmpeg.stdin.end();
 await once(ffmpeg, "close");
