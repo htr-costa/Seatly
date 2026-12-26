@@ -12,7 +12,10 @@ stadiums, arenas, clubs and ticket shops.
 [**Try the live demo**](https://seatly-demo.vercel.app) &nbsp;|&nbsp; [Why it exists](#why-it-exists) &nbsp;|&nbsp; [Add it to a shop](#add-it-to-a-shop)
 
 <a href="https://seatly-demo.vercel.app">
-  <img src="docs/images/journey.webp" alt="A buyer points at section 311, flies down to it, picks row 25, seat 8 and looks around the pitch from there" width="960">
+  <picture>
+    <source srcset="docs/images/journey.avif" type="image/avif">
+    <img src="docs/images/section-hover.jpg" alt="A buyer points at section 311, flies down to it, picks row 25, seat 8 and looks around the pitch from there" width="960">
+  </picture>
 </a>
 
 <sub>Recorded in the app. Click it to try the real one, on a computer or a phone, with nothing to install.</sub>
@@ -93,20 +96,6 @@ Add `?quality=low`, `medium` or `high` to the address to fix the quality. The pa
 | Space       | Open the section     | Select       | Select      |
 | Escape      |                      | Back         | Back        |
 | `+` and `-` | Zoom                 | Zoom         | Zoom        |
-
-## Performance
-
-Median time per frame at 1920x1080, on an RTX 5070 with a production build:
-
-| Quality | Overview (GPU) | Section (GPU) | Seat view (GPU) | CPU        | Textures     |
-| ------- | -------------- | ------------- | --------------- | ---------- | ------------ |
-| Low     | 0.52 ms        | 0.21 ms       | 0.38 ms         | 0.3–0.5 ms | 9.9 MB       |
-| Medium  | 0.79 ms        | 0.36 ms       | 0.52 ms         | 0.4–0.7 ms | up to 123 MB |
-| High    | 0.87 ms        | 0.44 ms       | 0.53 ms         | 0.4–0.8 ms | up to 171 MB |
-
-That is a fast card with other programs open, so read these numbers as an order of magnitude: they move by a tenth or two between runs. The goal is 60 fps on a laptop with integrated graphics, and that has not been measured yet. On a Galaxy S22 Ultra it felt smooth in a hands-on try, without a frame counter.
-
-The scripts behind the images and the numbers are in [`apps/demo-shop/tools`](apps/demo-shop/tools): `capture.mjs`, `perf.mjs` and `record.mjs`, which also made the animation at the top.
 
 ## Under the hood
 

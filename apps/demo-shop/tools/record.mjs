@@ -4,10 +4,10 @@
  *   node apps/demo-shop/tools/record.mjs --out journey.mp4 [--url http://localhost:3200]
  *     [--size 1440x810] [--fps 60] [--frames dir] [--short]
  *
- * An `--out` that ends in .webp gives an animation that loops, like the one in the README:
+ * An `--out` that ends in .avif gives an animation that loops, like the one in the README:
  *
- *   node apps/demo-shop/tools/record.mjs --short --size 1200x676 --fps 20 --width 960
- *     --out docs/images/journey.webp
+ *   node apps/demo-shop/tools/record.mjs --short --size 1200x676 --scale 1.5 --width 1440
+ *     --out docs/images/journey.avif
  *
  * The page runs on a virtual clock that advances one frame per screenshot, so the video is smooth
  * on any machine. It shows how the motion looks; tools/perf.mjs tells how fast it runs.
@@ -27,10 +27,12 @@ const { values: o } = parseArgs({
     fps: { type: "string", default: "60" },
     section: { type: "string", default: "311" },
     seat: { type: "string", default: "311-R25-S8" },
+    /** Device pixels per CSS pixel: more of them give a sharper picture. */
+    scale: { type: "string", default: "1" },
     /** Width of the result; the page keeps the one of `size`. */
     width: { type: "string" },
-    /** WebP quality, from 0 to 100. */
-    quality: { type: "string", default: "60" },
+    /** AVIF quality: lower is better and heavier. */
+    crf: { type: "string", default: "32" },
     /** Ends in the seat, after a single look around, with shorter pauses. */
     short: { type: "boolean", default: false },
     /** Also writes every frame here as JPEG, to inspect the transitions. */
@@ -45,7 +47,10 @@ const browser = await chromium.launch({
   channel: "chromium",
   args: ["--enable-gpu", "--ignore-gpu-blocklist"],
 });
-const page = await browser.newPage({ viewport: { width, height } });
+const page = await browser.newPage({
+  viewport: { width, height },
+  deviceScaleFactor: Number(o.scale),
+});
 await page.addInitScript(() => {
   // Until the recording starts the page runs on its own clock.
   const realNow = performance.now.bind(performance);
@@ -97,11 +102,18 @@ await page.evaluate(() => {
   window.__freeze();
 });
 
+const animation = o.out.endsWith(".avif");
 // prettier-ignore
-const codec = o.out.endsWith(".webp")
-  ? ["-c:v", "libwebp_anim", "-loop", "0", "-quality", o.quality, "-compression_level", "6"]
+const codec = animation
+  ? ["-c:v", "libsvtav1", "-preset", "5", "-crf", o.crf, "-g", "9999", "-loop", "0",
+     "-colorspace", "bt709", "-color_primaries", "bt709", "-color_trc", "iec61966-2-1", "-color_range", "tv"]
   : ["-c:v", "libx264", "-pix_fmt", "yuv420p", "-crf", "18", "-preset", "fast", "-movflags", "+faststart"];
-const scale = o.width ? ["-vf", `scale=${o.width}:-2:flags=lanczos`] : [];
+const filters = [
+  ...(o.width ? [`scale=${o.width}:-2:flags=lanczos`] : []),
+  // The frames are JPEG, with other color math than video.
+  ...(animation ? ["scale=out_range=tv:out_color_matrix=bt709", "format=yuv420p10le"] : []),
+];
+const scale = filters.length > 0 ? ["-vf", filters.join(",")] : [];
 const ffmpeg = spawn(
   "ffmpeg",
   // prettier-ignore
@@ -113,7 +125,7 @@ const cdp = await page.context().newCDPSession(page);
 let index = 0;
 async function frame() {
   await page.evaluate((ms) => window.__tick(ms), step);
-  const { data } = await cdp.send("Page.captureScreenshot", { format: "jpeg", quality: 92 });
+  const { data } = await cdp.send("Page.captureScreenshot", { format: "jpeg", quality: 97 });
   const jpeg = Buffer.from(data, "base64");
   if (o.frames) writeFileSync(join(o.frames, `${String(index).padStart(4, "0")}.jpg`), jpeg);
   if (!ffmpeg.stdin.write(jpeg)) await once(ffmpeg.stdin, "drain");
