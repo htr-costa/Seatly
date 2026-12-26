@@ -1,6 +1,10 @@
+<img src="apps/demo-shop/src/app/icon.svg" alt="" width="72">
+
 # Seatly
 
 A 3D seat picker for ticket shops. Buyers fly through the stadium, pick a seat and see the view from it before they pay.
+
+**[Try the live demo](https://seatly-demo.vercel.app)**, on a computer or a phone. There is nothing to install.
 
 ![Aurora Park at night, seen from above in its city by the harbor, with a sunrise drawn by the colors of its seats](docs/images/overview.jpg)
 
