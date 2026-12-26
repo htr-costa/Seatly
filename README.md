@@ -21,62 +21,9 @@ stadiums, arenas, clubs and ticket shops.
 
 ## Why it exists
 
-Buying a ticket online usually means picking a colored dot on a flat map. The map says where the seat is and what it costs. It does not say what the buyer really wants to know: **what will I see from there?**
+Most ticket sites sell seats as dots on a flat map, so buyers pay without knowing what they will see, and sellers have little to show for a better seat. Seatly is for ticket shops, clubs, stadiums and arenas that want to show the place itself: buyers sit in any free seat and look around before they pay.
 
-That is a problem for whoever sells the ticket, too. A better seat is hard to justify when it looks like every other dot, and a buyer who is not sure can close the page, or be let down on match day.
-
-Seatly puts the place itself in the shop. Buyers fly over the venue, drop into a section, sit in any free seat and look around, all before they pay.
-
-| On a flat map                             | With Seatly                                                          |
-| ----------------------------------------- | -------------------------------------------------------------------- |
-| Every seat is the same dot                | Every seat has a real position and its own view                      |
-| The price has to speak for itself         | The buyer sees what the better seat gives them                       |
-| Doubts about the view end up with support | The answer is one click away                                         |
-| The venue is a diagram                    | The venue is the first thing people see, at night and full of lights |
-
-### Who it is for
-
-- **Ticket shops** that want the seat map to help sell, not just to list what is left.
-- **Clubs, stadiums and arenas** that want to show off their own place in their own shop.
-- **Event producers** whose buyers have never been to the venue.
-
-> Seatly is a portfolio project. The stadium, the teams and the prices are made up, nothing is really for sale, and its effect on sales has not been measured.
-
-## What the buyer does
-
-**1. Find a section.** Point at a section and its free seats light up, with the price and how many are left.
-
-![Section 311 lit up on the overview, with a tag showing 305 free seats from $60](docs/images/section-hover.jpg)
-
-**2. Pick a seat.** Click the section and the camera flies down to it. Pale blue seats are free. Taken ones are gray and sit lower, so you never have to rely on color alone.
-
-![Section 311 up close, with its free seats lit and the sun of the stand around it](docs/images/section.jpg)
-
-**3. Check the view.** Click a seat to select it and sit in it, and drag to look around. The ticket at the bottom fills in as you go, and its stub is the buy button. Not the right seat? Go back and give it up or add another.
-
-![The pitch seen from row 25, seat 8 of section 311](docs/images/seat-view.jpg)
-
-It works the same way on a phone:
-
-![The overview, a section and the view from a seat on a phone screen](docs/images/mobile.jpg)
-
-## What is in it
-
-**For the person buying**
-
-- **Mouse, touch and keyboard.** Each of them can do the whole journey.
-- **A list when 3D is not available.** Without WebGL, buyers choose from a plain list of sections and seats, so the shop can still sell.
-- **Reduced motion.** Camera flights become simple cuts when the system asks for less movement.
-- **Quality that adapts.** The picker starts with a guess about the device and adjusts to how fast it really draws.
-- **Quiet when idle.** The city comes to rest shortly after the buyer does. When nothing moves, nothing is drawn, which saves battery.
-
-**For the place on screen**
-
-- **A full stadium.** Aurora Park has 41,960 seats in three tiers, all generated from a config file. So is the sunrise in its stands: each chair gets its own color.
-- **A building with an address.** The main entrance is a glass sun under the name of the stadium. Eleven more gates have their own letters, and the fans outside walk to real doors. All of it comes from the config, too.
-- **A living city.** Around it are about a thousand buildings, parks and a harbor. Cars stop at traffic lights, a ferry crosses the water and fans walk to the gates.
-
-![The main entrance, a half sun of glass that is mirrored on the square, under the lit name Aurora Park](docs/images/entrance.jpg)
+This is a portfolio project. The stadium, the teams and the prices are made up, and nothing is really for sale.
 
 ## Add it to a shop
 
@@ -180,15 +127,3 @@ pnpm --filter @seatly/demo-shop test:e2e
 ```
 
 The end-to-end tests go through the whole journey in Chromium and need a real GPU, so they run locally and not in CI. Safari, Firefox and real screen readers have not been tested yet.
-
-## Status
-
-Picking a seat works from start to finish in Aurora Park. The buy button ends in a simple confirmation, since there is no checkout yet. Next up:
-
-- A basketball arena as the second venue
-- Event pages, a mock API and a simulated checkout
-- Measurements on integrated graphics and mid-range phones
-
-## Contributing
-
-[CONTRIBUTING.md](CONTRIBUTING.md) explains branches, commits and checks. [DESIGN.md](DESIGN.md) covers the visual language.

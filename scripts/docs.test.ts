@@ -38,9 +38,9 @@ describe("project docs", () => {
     }
   });
 
-  it("README.md names the project and has a Status section", () => {
+  it("README.md names the project and links to the demo", () => {
     const text = read("README.md");
     expect(text).toContain("Seatly");
-    expect(text).toMatch(/^#{1,3} Status/m);
+    expect(text).toContain("https://seatly-demo.vercel.app");
   });
 });
